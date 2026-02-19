@@ -1,0 +1,461 @@
+================================================================================
+GAGWO IMPLEMENTATION - VISUAL ARCHITECTURE DIAGRAM & FLOW
+================================================================================
+
+1. SYSTEM ARCHITECTURE
+====================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          FogWorkflowSim Architecture                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+                              USER INTERFACE LAYER
+                                   │
+                    ┌──────────────┴───────────────┐
+                    │                              │
+              MainUI.java                  AlgorithmsSettingUI.java
+            [Algorithm Selection]         [Parameter Configuration]
+                    │                              │
+                    └──────────────┬───────────────┘
+                                   │
+                         GAGWO Selected?
+                          │        │
+                         YES      NO
+                          │        │
+                          │    Use Other Algorithm
+                          │
+                    ┌─────┴──────────┬──────────────┐
+                    │                │              │
+              Parameters.java    WorkflowEngine    FogBroker
+             [Enum: GAGWO]    [Event Handler]  [Job Scheduler]
+                    │                │              │
+                    └────────────┬───┤              │
+                                 │   │              │
+                    ┌────────────┘   │              │
+                    │                │              │
+            GAGWOScheduling.java      │              │
+         [Algorithm Implementation]   │              │
+                    │                │              │
+                    ├─ GA Phase ─────┤──────────────┤
+                    │                │              │
+                    └─ GWO Phase ────┴──────────────┘
+                                        │
+                               Results Generated
+                                  (Time/Energy/Cost)
+
+
+2. DATA FLOW DURING EXECUTION
+=============================
+
+Initiative & Configuration:
+  1. User checks "GAGWO" checkbox in MainUI
+  2. User clicks "Algorithms Setting"
+  3. User enters GAGWO parameters or imports XML
+  4. User clicks "Start Simulation"
+
+Execution Phase - GA (Genetic Algorithm):
+  
+  WorkflowEngine              FogBroker              GAGWOScheduling
+       │                          │                       │
+       │ processJobReturnForGAGWO()                       │
+       ├──────────────────────────────────────────────────┤
+       │ (gagwoPhase = 0 → GA mode)                       │
+       │                                                   │
+       │ For each GA generation:                          │
+       │   ├─ Submit jobs to VMs                          │
+       │   │  (using GA schedules)                        │
+       │   │     │                                         │
+       │   │     └──→ processCloudletUpdateForGAGWOGA()   │
+       │   │           Gets schedules from               │
+       │   │           GAGWOScheduling.gaSchedules[]     │
+       │   │                                              │
+       │   ├─ Collect execution times                     │
+       │   ├─ Calculate fitness                           │
+       │   │     │                                         │
+       │   │     └──→ Store in fitnessForGAGWO[]         │
+       │   │                                              │
+       │   └─ Update GA population                        │
+       │         (crossover, mutation)                    │
+       │             │                                     │
+       │             └──→ executeGAPhase()               │
+       │                   in GAGWOScheduling            │
+       │
+       │ [After GA_Generations complete]
+       │
+       │ [Transition to GWO Phase]
+       │ └─→ gagwoPhase = 1
+       │     initGWOPhase() in GAGWOScheduling
+       │     (Initialize wolves with best GA solution)
+
+Execution Phase - GWO (Grey Wolf Optimizer):
+
+  WorkflowEngine              FogBroker              GAGWOScheduling
+       │                          │                       │
+       │ processJobReturnForGAGWO()                       │
+       ├──────────────────────────────────────────────────┤
+       │ (gagwoPhase = 1 → GWO mode)                      │
+       │                                                   │
+       │ For each GWO iteration:                          │
+       │   ├─ Submit jobs to VMs                          │
+       │   │  (using GWO schedules)                       │
+       │   │     │                                         │
+       │   │     └──→ processCloudletUpdateForGAGWOGWO()  │
+       │   │           Gets schedules from               │
+       │   │           GAGWOScheduling.gwoSchedules[]    │
+       │   │                                              │
+       │   ├─ Collect execution times                     │
+       │   ├─ Calculate fitness                           │
+       │   │     │                                         │
+       │   │     └──→ Store in fitnessForGAGWO[]         │
+       │   │                                              │
+       │   └─ Update wolf positions                       │
+       │       (toward alpha, beta, delta)                │
+       │             │                                     │
+       │             └──→ executeGWOPhase()              │
+       │                   updateGWOPack()               │
+       │                   in GAGWOScheduling            │
+       │
+       │ [After GWO_Iterations complete]
+       │
+       │ Simulation Complete
+       │ → Return best solution & fitness
+       │ → Export results to file
+
+
+3. CLASS RELATIONSHIPS
+====================
+
+┌─────────────────────┐
+│ Parameters.java     │  enum SchedulingAlgorithm { GAGWO, GA, PSO, ... }
+└──────────┬──────────┘
+           │ uses
+           ▼
+┌─────────────────────────────────┐
+│ MainUI.java                     │  Displays GAGWO checkbox & selection
+│ - JCheckBox chckbxGagwo         │
+│ - Algorithm selection logic     │
+└──────────┬──────────────────────┘
+           │ calls getgagwosetting() when
+           ▼ GAGWO selected
+┌─────────────────────────────────────────────┐
+│ AlgorithmsSettingUI.java                    │  UI for parameter input
+│ - gagwoSettingPanel                         │
+│ - gagwoGAPopsize, gagwoGAGenerations, etc.  │
+│ - getgagwosetting() method                  │
+│ - Import/Export XML functionality           │
+└──────────┬──────────────────────────────────┘
+           │ initializes static fields in
+           ▼
+┌──────────────────────────┐
+│ GAGWOScheduling.java     │  Core algorithm implementation
+│ - GA Phase:              │  Static variables:
+│   * init()               │  - gaPopsize, gaGenerations
+│   * executeGAPhase()     │  - crossoverProb, mutationRate
+│ - GWO Phase:             │  - gwoPopsize, gwoIterations
+│   * initGWOPhase()       │  Dynamic structures:
+│   * executeGWOPhase()    │  - gaSchedules[]
+│   * updateGWOPack()      │  - gwoSchedules[]
+│   * clear()              │
+└──────────┬───────────────┘
+           │ provides scheduling solutions
+           │
+           ├──────────────┬───────────────┐
+           │              │               │
+           ▼              ▼               ▼
+      ga_job_map    gwo_job_map    fitness_values
+       (list)         (list)         (array)
+           │              │               │
+           └──────────┬───┴───────────┬───┘
+                      │
+                      ▼
+            ┌──────────────────────────┐
+            │ WorkflowEngine.java      │  Executes scheduled jobs
+            │ - processJobReturnForGAGWO() - Tracks phase & progress
+            │ - gagwoPhase (0=GA, 1=GWO) - Calculates fitness
+            │ - gagwoGAIndex           - Manages job returns
+            │ - gagwoGWOIndex          │
+            │ - fitnessForGAGWO[]      │
+            └──────────┬───────────────┘
+                       │ calls when jobs complete
+                       ▼
+            ┌──────────────────────────────┐
+            │ FogBroker.java               │  Actual execution
+            │ - processEvent()             │  - Maps jobs to VMs
+            │ - processCloudletUpdate...() │  - Tracks execution time
+            │   * ForGAGWOGA()             │  - Returns results
+            │   * ForGAGWOGWO()            │
+            └──────────────────────────────┘
+
+
+4. ALGORITHM EXECUTION FLOW
+===========================
+
+START
+  │
+  ├─ User selects GAGWO in MainUI
+  │   └─ Parameters.SchedulingAlgorithm = GAGWO
+  │
+  ├─ User configures via AlgorithmsSettingUI
+  │   ├─ GA_Population_Size = X
+  │   ├─ GA_Generations = Y
+  │   ├─ GA_Crossover_Prob, GA_Mutation_Rate
+  │   ├─ GWO_Pack_Size = Z
+  │   └─ GWO_Iterations = W
+  │
+  ├─ WorkflowEngine.processJobReturnForGAGWO() → GA Phase
+  │   │
+  │   ├─ [Generation 1]
+  │   │   ├─ GAGWOScheduling.init() → random population
+  │   │   ├─ FogBroker sends jobs using GA schedule 1
+  │   │   ├─ Collect results → fitnessForGAGWO[0]
+  │   │   └─ (repeat for each population member)
+  │   │
+  │   ├─ [Generation 2]
+  │   │   ├─ GAGWOScheduling.executeGAPhase()
+  │   │   │   ├─ Select best parents (crossover)
+  │   │   │   ├─ Apply mutation
+  │   │   │   └─ Create new population
+  │   │   ├─ FogBroker sends jobs using new GA schedules
+  │   │   ├─ Collect results → fitnessForGAGWO[1:]
+  │   │   └─ Keep best solutions
+  │   │
+  │   ├─ [Generation 3 ... Y]
+  │   │   └─ (repeat evolution process)
+  │   │
+  │   └─ [Generation Y Complete]
+  │       └─ Best GA solution found
+  │
+  ├─ WorkflowEngine → Phase Transition
+  │   │
+  │   ├─ gagwoPhase = 1 (switch to GWO)
+  │   ├─ gagwoGWOIndex = 0 (reset iteration counter)
+  │   └─ GAGWOScheduling.initGWOPhase()
+  │       ├─ Initialize alpha with best GA solution
+  │       ├─ Create GWO pack around alpha
+  │       └─ (ready for refinement)
+  │
+  ├─ WorkflowEngine.processJobReturnForGAGWO() → GWO Phase
+  │   │
+  │   ├─ [Iteration 1]
+  │   │   ├─ FogBroker sends jobs using GWO schedule 1
+  │   │   ├─ Collect results → fitnessForGAGWO[Y+0]
+  │   │   └─ Select alpha, beta, delta wolves (best 3)
+  │   │
+  │   ├─ [Iteration 2 ... W]
+  │   │   ├─ GAGWOScheduling.executeGWOPhase()
+  │   │   │   ├─ Update each wolf position
+  │   │   │   │   toward alpha (best)
+  │   │   │   │   toward beta (2nd best)
+  │   │   │   │   toward delta (3rd best)
+  │   │   │   └─ Create new schedules
+  │   │   ├─ FogBroker sends jobs using refined GWO schedules
+  │   │   ├─ Collect results → fitnessForGAGWO[Y+1:]
+  │   │   └─ Update alpha, beta, delta if better found
+  │   │
+  │   └─ [Iteration W Complete]
+  │       ├─ Best solution refined
+  │       └─ Final fitness determined
+  │
+  ├─ WorkflowEngine.clearFlag()
+  │   ├─ gagwoPhase = 0 (reset for next run)
+  │   ├─ gagwoGAIndex = 0
+  │   ├─ gagwoGWOIndex = 0
+  │   └─ GAGWOScheduling.clear()
+  │
+  ├─ Export Results
+  │   ├─ Execution time
+  │   ├─ Energy consumption
+  │   ├─ Cost metrics
+  │   ├─ Fitness convergence graph
+  │   └─ Optimal schedule
+  │
+  END
+    │
+    └─ Simulation complete. Results in results/YYYYMMDDhhmmss/
+
+
+5. PARAMETER Configuration Hierarchy
+===================================
+
+User Selects GAGWO Algorithm
+        │
+        ▼
+┌──────────────────────┐
+│ Algorithms Setting   │  AlgorithmsSettingUI.java
+│  Panel Opens         │
+└──────┬───────────────┘
+       │ User enters values or imports XML
+       ▼
+   ┌─────────────────────┐      ┌─────────────────────┐
+   │ Manual Input Mode   │      │ Import XML Mode     │
+   │ • Type numbers      │      │ • Select .xml file  │
+   │ • Click fields      │      │ • Auto-populate     │
+   └────────┬────────────┘      └────────┬────────────┘
+            │                            │
+            └────────────┬───────────────┘
+                         │ getgagwosetting() method
+                         ▼
+            ┌────────────────────────────────┐
+            │ Static Variables Set in         │
+            │ GAGWOScheduling.java            │
+            │ • gaPopsize                     │
+            │ • gaGenerations                 │
+            │ • crossoverProb                 │
+            │ • mutationRate                  │
+            │ • gwoPopsize                    │
+            │ • gwoIterations                 │
+            └────────────┬───────────────────┘
+                         │
+                         ▼
+            ┌────────────────────────────────┐
+            │ Ready for Simulation            │
+            │ • All parameters initialized    │
+            │ • Algorithm ready to execute    │
+            └────────────────────────────────┘
+
+
+6. FILE INTERACTION MAP
+=======================
+
+Parameter Configuration Files:
+  parameter-setting/GAGWO/gagwosetting_default.xml  ← Default template
+       │
+       ├─→ User can custom edit
+       │   └─→ Save as custom_name.xml
+       │       └─→ Import in AlgorithmsSettingUI
+       │           └─→ Parameters load into GAGWOScheduling
+       │
+       └─→ Export from UI
+           └─→ Save user's current settings
+               └─→ Can import later for reproducibility
+
+Workflow Definition Files:
+  config/dax/*.xml  ← Task definitions
+       │
+       └─→ Loaded by MainUI
+           └─→ Passed to WorkflowEngine
+               └─→ Jobs created from task DAX
+                   └─→ Scheduled by GAGWO algorithm
+                       └─→ Executed by FogBroker
+
+Results Output Files:
+  results/YYYYMMDDhhmmss/
+       ├─ task*_algorithms*.fig  ← Fitness convergence graph
+       ├─ metrics.xlsx           ← Execution metrics
+       ├─ energy_report.xlsx     ← Energy consumption details
+       └─ cost_analysis.xlsx     ← Cost breakdown
+
+
+7. KEY DECISION POINTS
+====================
+
+┌─ Is GAGWO selected? ───Y──→ Continue GAGWO execution
+│                              │   ├─→ Load parameters?
+│                              │   │   ├─→ Use defaults? → Load defaults
+│                              │   │   └─→ Load from XML? → Import XML
+│                              │   └─→ Initialize & run
+│                              │
+└─ N ───→ Use different algorithm (PSO, GA, MinMin, etc.)
+
+
+During Execution:
+┌─ gagwoPhase == 0? ───Y──→ GA Phase
+│  │                         ├─→ Random or evolved population?
+│  │                         ├─→ First iteration? → init()
+│  │                         └─→ Subsequent? → executeGAPhase()
+│  │
+│  └─ N ───→ gagwoPhase == 1?
+│      │     ├─→ Y ───→ GWO Phase
+│      │     │         ├─→ First iteration? → initGWOPhase()
+│      │     │         └─→ Subsequent? → executeGWOPhase()
+│      │     │
+│      │     └─→ N ───→ Error (invalid phase value)
+│      │
+│      └─→ After all iterations ───→ clearFlag() & cleanup
+
+
+8. DATA STRUCTURES (Memory Layout)
+================================
+
+In WorkflowEngine:
+  int gagwoPhase;              ← 0 (GA) or 1 (GWO)
+  int gagwoGAIndex;            ← Current GA population index 0...gaPopsize-1
+  int gagwoGWOIndex;           ← Current GWO iteration index 0...gwoIterations-1
+  double[] fitnessForGAGWO;    ← Fitness history (length = gaPopsize + gwoPopsize)
+
+In GAGWOScheduling (static):
+  int gaPopsize;               ← GA population size (e.g., 20)
+  int gaGenerations;           ← GA evolution generations (e.g., 10)
+  double crossoverProb;        ← 0.8
+  double mutationRate;         ← 0.1
+  int gwoPopsize;              ← GWO pack size (e.g., 15)
+  int gwoIterations;           ← GWO refinement iterations (e.g., 5)
+
+  List<Map> gaSchedules;       ← List of GA solutions
+                                  Each: task_id → vm_id mapping
+  List<Map> gwoSchedules;      ← List of GWO solutions
+                                  Each: task_id → vm_id mapping
+
+  Wolves[] pack;               ← GWO wolf pack (length = gwoPopsize)
+                                  Each wolf: position (solution) + fitness
+
+
+9. Integration Points (Where GAGWO Touches Framework)
+===================================================
+
+1. Parameter Selection:
+   MainUI.java checks GAGWO checkbox
+   → Parameters.SchedulingAlgorithm = GAGWO
+   → WorkflowEngine recognizes GAGWO
+
+2. Parameter Configuration:
+   AlgorithmsSettingUI shows GAGWO panel
+   → getgagwosetting() reads UI values
+   → Sets static fields in GAGWOScheduling
+
+3. Job Submission:
+   WorkflowEngine detects job return event
+   → processJobReturnForGAGWO() called
+   → Routes to GA or GWO phase based on gagwoPhase
+
+4. Scheduling Decision:
+   FogBroker.processEvent() gets job
+   → Checks if algorithm == GAGWO
+   → Calls processCloudletUpdateForGAGWO(GA or GWO)
+   → Gets schedule from GAGWOScheduling
+   → Assigns job to VM
+
+5. Fitness Calculation:
+   Job completes execution
+   → Execution time known
+   → Fitness calculated: 1 / execution_time
+   → Stored in fitnessForGAGWO[]
+   → Used in GA next generation selection
+   → Used in GWO position updates
+
+6. Algorithm Evolution:
+   GA: fitnessForGAGWO[] drives selection
+   GWO: fitnessForGAGWO[] determines alpha/beta/delta
+   → New solutions generated
+   → New schedules created
+
+7. Cleanup:
+   Simulation complete
+   → WorkflowEngine.clearFlag() called
+   → GAGWO variables reset
+   → GAGWOScheduling.clear() called
+   → Memory freed for next simulation
+
+================================================================================
+This architecture enables GAGWO to seamlessly integrate with existing
+FogWorkflowSim framework while maintaining backward compatibility with
+other scheduling algorithms (GA, PSO, MinMin, etc.)
+
+Key Design Principle: Separation of Concerns
+  - Algorithm logic isolated in GAGWOScheduling.java
+  - Framework integration in WorkflowEngine.java and FogBroker.java
+  - UI concerns in MainUI.java and AlgorithmsSettingUI.java
+  - Parameter management independent of algorithm execution
+
+Result: Easy to maintain, extend, and debug while preserving system stability
+================================================================================

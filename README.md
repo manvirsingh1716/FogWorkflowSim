@@ -30,6 +30,8 @@ git pull origin master
 ```
 * Run the example files (e.g. MainUI.java) to get started.
 
+## How to run new mode
+
 # References
 1.	S.C. Li, L.D. Xu and S.S. Zhao, "5G Internet of Things: A Survey," J. Industrial Information Integration, vol. 10, no. 1, pp. 1-9, Jun. 2018.
 2.	Y.B. Li, M. Chen, W.Y. Dai and M.K. Qiu, "Energy Optimization with Dynamic Task Scheduling Mobile Cloud Computing," J. IEEE Systems Journal, vol. 11, no. 1, pp. 96-105, Jun. 2017.

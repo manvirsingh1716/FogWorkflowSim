@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GAGWO>
+    <!-- GA Phase Parameters -->
+    <GA_Population_Size>20</GA_Population_Size>
+    <GA_Generations>10</GA_Generations>
+    <GA_Crossover_Prob>0.8</GA_Crossover_Prob>
+    <GA_Mutation_Rate>0.1</GA_Mutation_Rate>
+    
+    <!-- GWO (Grey Wolf Optimizer) Refinement Phase Parameters -->
+    <GWO_Pack_Size>15</GWO_Pack_Size>
+    <GWO_Iterations>5</GWO_Iterations>
+    
+    <!-- Experiment Repetitions -->
+    <Repeated_experiment>1</Repeated_experiment>
+</GAGWO>

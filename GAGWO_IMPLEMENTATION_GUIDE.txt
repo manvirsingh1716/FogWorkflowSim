@@ -1,0 +1,238 @@
+================================================================================
+HYBRID GA-GWO (Genetic Algorithm - Grey Wolf Optimizer) ALGORITHM INTEGRATION
+FogWorkflowSim - Workflow Scheduling Simulator
+================================================================================
+
+IMPLEMENTATION SUMMARY
+================================================================================
+
+The Hybrid GA-GWO algorithm has been successfully integrated into FogWorkflowSim 
+with full functionality. The algorithm executes in TWO sequential phases:
+
+PHASE 1: GENETIC ALGORITHM (GA)
+  - Initializes a random population of scheduling solutions
+  - Executes genetic operations: selection, crossover, and mutation
+  - Evolves towards good solutions over multiple generations
+  - Output: Best scheduling solution found by GA
+
+PHASE 2: GREY WOLF OPTIMIZER (GWO) REFINEMENT
+  - Initializes wolf pack using the best GA solution
+  - Implements wolf hunting hierarchy: Alpha (best), Beta (2nd), Delta (3rd)
+  - Refines the solution through coordinated position updates
+  - Output: Final optimized scheduling solution
+
+================================================================================
+FILES CREATED/MODIFIED
+================================================================================
+
+1. NEW FILE: org/workflowsim/scheduling/GAGWOScheduling.java
+   - Core implementation of hybrid GA-GWO algorithm
+   - Methods:
+     * init(): Initialize with random GA population
+     * executeGAPhase(): Perform GA genetic operations
+     * initGWOPhase(): Switch to GWO using best GA result
+     * executeGWOPhase(): Execute GWO pack hunting behavior
+     * updateGWOPack(): Update alpha, beta, delta wolves
+     * clear(): Reset algorithm state
+
+2. MODIFIED: org/workflowsim/utils/Parameters.java
+   - Added GAGWO to SchedulingAlgorithm enum
+
+3. MODIFIED: org/workflowsim/WorkflowEngine.java
+   - Added GAGWO-specific variable declarations
+   - Implemented processJobReturnForGAGWO() method with two phases
+   - Updated clearFlag() to reset GAGWO state
+
+4. MODIFIED: org/fog/entities/FogBroker.java
+   - Added import for GAGWOScheduling
+   - Added case GAGWO in processEvent() switch
+   - Implemented processCloudletUpdateForGAGWOGA() for GA phase
+   - Implemented processCloudletUpdateForGAGWOGWO() for GWO phase
+
+5. MODIFIED: org/fog/test/perfeval/MainUI.java
+   - Added "GAGWO" to algorithm string array
+   - Added GAGWO checkbox in UI
+   - Integrated GAGWO in single run and comparison modes
+   - Updated getAlgorithm() to map GAGWO to value 7.0
+
+6. MODIFIED: org/fog/test/perfeval/AlgorithmsSettingUI.java
+   - Added GAGWOScheduling import
+   - Added GAGWO settings UI panel with input fields
+   - Implemented getgagwosetting() method
+   - Added XML import/export for GAGWO parameters
+
+7. NEW FILE: parameter-setting/GAGWO/gagwosetting_default.xml
+   - Default configuration file with example parameters
+
+================================================================================
+CONFIGURATION PARAMETERS
+================================================================================
+
+GA Phase Parameters:
+  - GA_Population_Size: Number of solutions in initial population (default: 20)
+  - GA_Generations: Number of GA evolution iterations (default: 10)
+  - GA_Crossover_Prob: Probability for crossover operation (default: 0.8)
+  - GA_Mutation_Rate: Probability for mutation operation (default: 0.1)
+
+GWO Phase Parameters:
+  - GWO_Pack_Size: Number of wolves in the pack (default: 15)
+  - GWO_Iterations: Number of GWO refinement iterations (default: 5)
+
+Experiment Parameters:
+  - Repeated_experiment: Number of simulation repetitions (default: 1)
+
+================================================================================
+USAGE INSTRUCTIONS
+================================================================================
+
+1. COMPILE THE PROJECT
+   - Ensure Java 1.8 is used (as per project requirements)
+   - Recompile all Java files
+
+2. RUN WITH GAGWO ALGORITHM
+   
+   A. Via GUI:
+      - Launch MainUI.java
+      - Check the "GAGWO" checkbox in the Algorithms panel
+      - Click "Algorithms Setting" to configure parameters
+      - Adjust GA and GWO parameters as needed
+      - Set optimization objective (Time, Energy, or Cost)
+      - Click "Start Simulation"
+
+   B. Via Configuration File:
+      - Edit parameter-setting/GAGWO/gagwosetting_default.xml
+      - Update GA and GWO phase parameters
+      - Use "Import" button in settings UI to load configuration
+
+3. MONITOR EXECUTION
+   - Console output shows progress of each phase:
+     * "GA generation X Best Fitness: Y"
+     * "GWO iteration X Best Fitness: Y"
+     * "GA Phase Complete. Best Fitness: Y"
+     * "Switching to GWO Refinement Phase..."
+     * "GWO Phase Complete. Final Best Fitness: Y"
+
+4. ANALYZE RESULTS
+   - Algorithm execution time is tracked
+   - Best fitness values from each iteration are plotted
+   - Results can be exported to Excel
+
+================================================================================
+ALGORITHM WORKFLOW
+================================================================================
+
+Initialization:
+  1. Parse user-provided GAGWO parameters
+  2. Initialize GA population randomly
+  3. Set gagwoPhase = 0 (GA mode)
+
+GA Phase Execution:
+  1. Evaluate fitness of initial population
+  2. For each generation:
+     a. Select parents based on fitness proportional selection
+     b. Apply crossover operation with probability Pc
+     c. Apply mutation operation with probability Pm
+     d. Evaluate new population fitness
+     e. Keep best solutions
+  3. Track best fitness across generations
+  4. After GA_Generations complete, transition to GWO
+
+GWO Phase Initialization:
+  1. Initialize alpha wolf with best GA solution
+  2. Create wolf pack from GA best solution with perturbations
+  3. Set gagwoPhase = 1 (GWO mode)
+
+GWO Phase Execution:
+  1. Evaluate initial pack fitness
+  2. Identify alpha (best), beta (2nd best), delta (3rd best) wolves
+  3. For each GWO iteration:
+     a. Calculate parameter 'a' (decreases linearly from 2 to 0)
+     b. Update each wolf position toward alpha, beta, delta
+     c. Evaluate new pack fitness
+     d. Update alpha, beta, delta if better solutions found
+  4. Return final best solution (alpha)
+
+================================================================================
+JAVA 1.8 COMPATIBILITY NOTES
+================================================================================
+
+This implementation is compatible with Java 1.8 (JDK 1.8). Key features:
+  - Uses ArrayList and HashMap from java.util
+  - Uses Random from java.util for random number generation
+  - Uses Math.* methods for arithmetic operations
+  - No Java 9+ features (modules, streams, etc.)
+  - Compatible with old 7-year-old project structure
+
+================================================================================
+SEQUENTIAL OPERATION (KEY DESIGN ASPECT)
+================================================================================
+
+The hybrid algorithm follows a SEQUENTIAL design:
+
+  GA PHASE 1 --> (Pass Best Solution) --> GWO PHASE 2
+
+This means:
+  1. GA phase COMPLETES before GWO starts
+  2. GWO uses GA's best solution as initial condition
+  3. GWO refines rather than explores from scratch
+  4. Total iterations = GA_Generations + GWO_Iterations
+
+Benefits of Sequential Design:
+  - GA explores solution space quickly
+  - GWO provides fine-tuning refinement
+  - Efficient than parallel execution
+  - Simple to understand and debug
+  - Suitable for workflow scheduling (time-critical)
+
+================================================================================
+TESTING RECOMMENDATIONS
+================================================================================
+
+1. Test with small workflow (30 tasks):
+   - GA_Generations = 5
+   - GWO_Iterations = 3
+   - Expected: Fast convergence
+
+2. Test with medium workflow (100 tasks):
+   - GA_Generations = 10
+   - GWO_Iterations = 5
+   - Expected: Good balance of quality and speed
+
+3. Test with large workflow (1000 tasks):
+   - GA_Generations = 15
+   - GWO_Iterations = 8
+   - Expected: High-quality solutions
+
+4. Compare results with PSO and standard GA
+5. Vary Crossover and Mutation rates to observe impact
+6. Adjust GA/GWO iteration counts for performance tuning
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+Issue: "GAGWO algorithm parameters are not set"
+  Solution: Click "Algorithms Setting" and configure GAGWO parameters
+           or import a valid XML configuration file
+
+Issue: Algorithm runs too slowly
+  Solution: Reduce GA_Generations, GWO_Iterations, or population sizes
+
+Issue: Poor solution quality
+  Solution: Increase GA_Generations or adjust Crossover_Prob/Mutation_Rate
+
+Issue: Compilation errors with GAGWO import
+  Solution: Ensure GAGWOScheduling.java is in org/workflowsim/scheduling/
+           and project is recompiled
+
+================================================================================
+VERSION COMPATIBILITY
+================================================================================
+
+FogWorkflowSim Version: Latest (with 7-year-old codebase)
+Java Version: JDK 1.8
+Dependencies: No new external dependencies added
+CloudSim Version: Compatible with existing version
+WorkflowSim Version: Compatible with existing version
+
+================================================================================

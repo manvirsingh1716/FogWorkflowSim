@@ -53,6 +53,7 @@ public final class WorkflowPlanner extends SimEntity {
      */
     private int clusteringEngineId;
     private ClusteringEngine clusteringEngine;
+    private boolean startProcessed = false;
 
     /**
      * Created a new WorkflowPlanner object.
@@ -133,10 +134,18 @@ public final class WorkflowPlanner extends SimEntity {
     public void processEvent(SimEvent ev) {
         switch (ev.getTag()) {
             case WorkflowSimTags.START_SIMULATION:
+                if (startProcessed) {
+                    System.out.println("[DEBUG-WorkflowPlanner] START_SIMULATION ignored (already processed)");
+                    break;
+                }
+                startProcessed = true;
+                System.out.println("[DEBUG-WorkflowPlanner] START_SIMULATION received, parsing DAX...");
                 getWorkflowParser().parse();
                 setTaskList(getWorkflowParser().getTaskList());
+                System.out.println("[DEBUG-WorkflowPlanner] DAX parsed, taskList.size: " + getTaskList().size());
                 processPlanning();
                 processImpactFactors(getTaskList());
+                System.out.println("[DEBUG-WorkflowPlanner] Sending JOB_SUBMIT with " + getTaskList().size() + " tasks");
                 sendNow(getClusteringEngineId(), WorkflowSimTags.JOB_SUBMIT, getTaskList());
                 break;
             case CloudSimTags.END_OF_SIMULATION:
@@ -280,7 +289,11 @@ public final class WorkflowPlanner extends SimEntity {
     public void startEntity() {
         Log.printLine("Starting WorkflowSim " + Parameters.getVersion());
         Log.printLine(getName() + " is starting...");
+        System.out.println("[DEBUG-WorkflowPlanner.startEntity] Scheduling START_SIMULATION at time 0.0");
         schedule(getId(), 0, WorkflowSimTags.START_SIMULATION);
+        
+        // GAGWO FIX: If Parameters not initialized for some reason, trigger DAX parsing immediately
+        schedule(getId(), 0.001, WorkflowSimTags.START_SIMULATION);  // Backup trigger
     }
 
     /**

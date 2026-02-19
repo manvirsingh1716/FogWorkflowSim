@@ -35,6 +35,7 @@ import org.fog.entities.OffloadingEngine;
 import org.fog.utils.FogEvents;
 import org.workflowsim.reclustering.ReclusteringEngine;
 import org.workflowsim.scheduling.GASchedulingAlgorithm;
+import org.workflowsim.scheduling.GAGWOScheduling;
 import org.workflowsim.scheduling.PsoScheduling;
 import org.workflowsim.utils.Parameters;
 
@@ -70,6 +71,13 @@ public class WorkflowEngine extends SimEntity {
     public static double fitnessForGA[];
     public static double fitnessForGATempChildren[]=new double[4];
     public static int findBestSchedule=0;
+    
+    // GAGWO Algorithm Variables
+    public static int gagwoPhase=0;                     // 0: GA phase, 1: GWO refinement phase
+    public static int gagwoGAIndex=0;                   // Index for GA fitness evaluation
+    public static int gagwoGWOIndex=0;                  // Index for GWO fitness evaluation
+    public static double fitnessForGAGWO[];             // Fitness array for GAGWO
+    public static List<Double> gagwoUpdateBest = new ArrayList<Double>();  // Best fitness per iteration
     public int iterateNum=0;
 	public static ArrayList<double[]> indicators =new ArrayList<double[]>();
 	public static ArrayList<Double> updatebest =new ArrayList<Double>();
@@ -222,6 +230,14 @@ public class WorkflowEngine extends SimEntity {
 						e.printStackTrace();
 					}
 					break;
+				case GAGWO:
+					try {
+						processJobReturnForGAGWO(ev);
+					} catch (Exception e) {
+						// TODO Auto-generated catch block
+						e.printStackTrace();
+					}
+					break;
 				case MINMIN:
 				case MAXMIN:
 				case FCFS:
@@ -284,15 +300,20 @@ public class WorkflowEngine extends SimEntity {
      */
     protected void processJobSubmit(SimEvent ev) {
         List<? extends Cloudlet> list = (List) ev.getData();
+        System.out.println("[DEBUG-WorkflowEngine] processJobSubmit() called, jobs received: " + (list != null ? list.size() : "NULL"));
         setJobsList(list);
         for(Object job1 : getJobsList()) {
         	Job job=(Job)job1;
         	jobList.add(job);
         }
+        System.out.println("[DEBUG-WorkflowEngine] jobList.size after adding: " + jobList.size());
         if(getoffloadingEngine().getOffloadingStrategy() != null){
         	long offloadingTime = getoffloadingEngine().run(jobList, DeadLine);
         	offloadingTimes.add(offloadingTime);
         }
+        // Trigger job submission to schedulers
+        System.out.println("[DEBUG-WorkflowEngine] Sending CLOUDLET_SUBMIT event to submitJobs()");
+        sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
     }
 
     /**
@@ -684,6 +705,151 @@ public class WorkflowEngine extends SimEntity {
     		sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
     	}
     }
+    
+    /**
+     * Process job return for hybrid GA-GWO algorithm
+     * Phase 1: GA population initialization and evolution
+     * Phase 2: GWO refinement using best GA solution
+     */
+    protected void processJobReturnForGAGWO(SimEvent ev) throws Exception {
+    	Job job = (Job) ev.getData();
+        if (job.getCloudletStatus() == Cloudlet.FAILED) {
+            int newId = getJobsList().size() + getJobsSubmittedList().size();
+            getJobsList().addAll(ReclusteringEngine.process(job, newId));
+        }
+        getJobsReceivedList().add(job);
+        jobsSubmitted--;
+        
+        if(getJobsList().isEmpty() && jobsSubmitted == 0) {
+        	
+        	// ===== GA PHASE =====
+        	if(gagwoPhase == 0) {
+        		if(gagwoGAIndex < GAGWOScheduling.gaPopsize) {
+        			// Evaluating initial GA population
+        			FogBroker.count++;
+        			fitnessForGAGWO[gagwoGAIndex] = caculatefitness();
+        			gagwoGAIndex++;
+        			
+        			if(gagwoGAIndex == GAGWOScheduling.gaPopsize) {
+        				// Find best from initial population and start GA evolution
+        				double bestFitness = Double.MAX_VALUE;
+        				int bestIdx = 0;
+        				for(int i = 0; i < fitnessForGAGWO.length; i++) {
+        					if(fitnessForGAGWO[i] < bestFitness) {
+        						bestFitness = fitnessForGAGWO[i];
+        						bestIdx = i;
+        					}
+        				}
+        				GAGWOScheduling.gabestSchedule = GAGWOScheduling.gaSchedules.get(bestIdx).clone();
+        				GAGWOScheduling.gabestFitness = bestFitness;
+        				gagwoUpdateBest.add(bestFitness);
+        				System.out.println("GA Initial Population Best Fitness: " + bestFitness);
+        				
+        				// Prepare for GA evolution
+        				double[] fitnesses = new double[GAGWOScheduling.gaPopsize];
+        				System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gaPopsize);
+        				GAGWOScheduling.calculateGASegments(fitnesses);
+        				GAGWOScheduling.executeGAPhase();
+        				iterateNum = 1;
+        				init();
+        			} else {
+        				init();
+        			}
+        			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+        		}
+        		else if(iterateNum < GAGWOScheduling.gaGenerations) {
+        			// GA Evolution Phase
+        			FogBroker.count++;
+        			fitnessForGAGWO[gagwoGAIndex % GAGWOScheduling.gaPopsize] = caculatefitness();
+        			gagwoGAIndex++;
+        			
+        			// After evaluating one generation
+        			if(gagwoGAIndex % GAGWOScheduling.gaPopsize == 0) {
+        				// Find best in this generation
+        				double bestFitness = Double.MAX_VALUE;
+        				int bestIdx = 0;
+        				for(int i = 0; i < GAGWOScheduling.gaPopsize; i++) {
+        					if(fitnessForGAGWO[i] < bestFitness) {
+        						bestFitness = fitnessForGAGWO[i];
+        						bestIdx = i;
+        					}
+        				}
+        				
+        				if(bestFitness < GAGWOScheduling.gabestFitness) {
+        					GAGWOScheduling.gabestSchedule = GAGWOScheduling.gaSchedules.get(bestIdx).clone();
+        					GAGWOScheduling.gabestFitness = bestFitness;
+        				}
+        				gagwoUpdateBest.add(GAGWOScheduling.gabestFitness);
+        				System.out.println("GA Generation " + iterateNum + " Best Fitness: " + GAGWOScheduling.gabestFitness);
+        				
+        				if(iterateNum < GAGWOScheduling.gaGenerations - 1) {
+        					// Prepare next generation
+        					double[] fitnesses = new double[GAGWOScheduling.gaPopsize];
+        					System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gaPopsize);
+        					GAGWOScheduling.calculateGASegments(fitnesses);
+        					GAGWOScheduling.executeGAPhase();
+        					iterateNum++;
+        					init();
+        				} else {
+        					// GA finished, switch to GWO phase
+        					System.out.println("GA Phase Complete. Best Fitness: " + GAGWOScheduling.gabestFitness);
+        					System.out.println("Switching to GWO Refinement Phase...");
+        					GAGWOScheduling.initGWOPhase(GAGWOScheduling.gabestFitness);
+        					gagwoPhase = 1;
+        					iterateNum = 0;
+        					gagwoGAIndex = 0;
+        					gagwoGWOIndex = 0;
+        					FogBroker.count = 0;
+        					init();
+        				}
+        			} else {
+        				init();
+        			}
+        			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+        		}
+        	}
+        	// ===== GWO REFINEMENT PHASE =====
+        	else if(gagwoPhase == 1) {
+        		if(gagwoGWOIndex < GAGWOScheduling.gwoPopsize) {
+        			// Evaluating initial GWO pack
+        			FogBroker.count++;
+        			fitnessForGAGWO[gagwoGWOIndex] = caculatefitness();
+        			gagwoGWOIndex++;
+        			
+        			if(gagwoGWOIndex == GAGWOScheduling.gwoPopsize) {
+        				// Update alpha, beta, delta wolves
+        				double[] fitnesses = new double[GAGWOScheduling.gwoPopsize];
+        				System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gwoPopsize);
+        				GAGWOScheduling.updateGWOPack(fitnesses);
+        				gagwoUpdateBest.add(GAGWOScheduling.gwoAlphaFitness);
+        				System.out.println("GWO Iteration " + (iterateNum+1) + " Best Fitness: " + GAGWOScheduling.gwoAlphaFitness);
+        				
+        				if(iterateNum < GAGWOScheduling.gwoIterations - 1) {
+        					iterateNum++;
+        					GAGWOScheduling.executeGWOPhase(iterateNum, GAGWOScheduling.gwoIterations);
+        					gagwoGWOIndex = 0;
+        					init();
+        				} else {
+        					// GWO finished
+        					System.out.println("GWO Phase Complete. Final Best Fitness: " + GAGWOScheduling.gwoAlphaFitness);
+        					endTime = System.currentTimeMillis();
+        					algorithmTime = endTime - getScheduler(0).startTime;
+        					
+        					updatebest.addAll(gagwoUpdateBest);
+        					getController().updateExecutionTime();
+        					sendNow(getSchedulerId(0), CloudSimTags.END_OF_SIMULATION, null);
+        					return;
+        				}
+        			}
+        			init();
+        			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+        		}
+        	}
+        } else {
+            // Continue submitting ready jobs while the workflow is still running.
+            sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+        }
+    }
 
     /**
      * Overrides this method when making a new and different type of Broker.
@@ -725,6 +891,7 @@ public class WorkflowEngine extends SimEntity {
      */
     protected void submitJobs() {
         List<Job> list = getJobsList();
+        System.out.println("[DEBUG-WorkflowEngine] submitJobs() called, jobsList.size: " + list.size());
         Map<Integer, List> allocationList = new HashMap<>();
         for (int i = 0; i < getSchedulers().size(); i++) {
             List<Job> submittedList = new ArrayList<>();
@@ -769,6 +936,7 @@ public class WorkflowEngine extends SimEntity {
         for (int i = 0; i < getSchedulers().size(); i++) {
 
             List submittedList = allocationList.get(getSchedulerId(i));
+            System.out.println("[DEBUG-WorkflowEngine] Scheduler " + i + " submittedList.size: " + submittedList.size());
             //divid it into sublist
 
             int interval = Parameters.getOverheadParams().getWEDInterval();
@@ -785,19 +953,32 @@ public class WorkflowEngine extends SimEntity {
                     subList.add(submittedList.get(index));
                     index++;
                     if (index % interval == 0) {
+                        System.out.println("[DEBUG-WorkflowEngine] Sending " + subList.size() + " jobs to FogBroker");
                         //create a new one
                         schedule(getSchedulerId(i), delay, CloudSimTags.CLOUDLET_SUBMIT, subList);
                         delay += delaybase;
                         subList = new ArrayList();
                     }
+
                 }
                 if (!subList.isEmpty()) {
+                    System.out.println("[DEBUG-WorkflowEngine] Sending final " + subList.size() + " jobs to FogBroker");
                     schedule(getSchedulerId(i), delay, CloudSimTags.CLOUDLET_SUBMIT, subList);
                 }
             } else if (!submittedList.isEmpty()) {
+                System.out.println("[DEBUG-WorkflowEngine] Sending all " + submittedList.size() + " jobs to FogBroker (interval=" + interval + ")");
                 sendNow(this.getSchedulerId(i), CloudSimTags.CLOUDLET_SUBMIT, submittedList);
             }
         }
+    }
+    
+    /**
+     * Override submitCloudlets to call submitJobs for workflow execution
+     * This is called by DatacenterBroker when VMs are ready
+     */
+    @Override
+    public void submitCloudlets() {
+        submitJobs();
     }
    
     /*
@@ -818,6 +999,8 @@ public class WorkflowEngine extends SimEntity {
     public void startEntity() {
         Log.printLine(getName() + " is starting...");
         schedule(getId(), 0, CloudSimTags.RESOURCE_CHARACTERISTICS_REQUEST);
+        // GAGWO Safety Fix: If job submission doesn't happen by 1.0s, force it
+        schedule(getId(), 1.0, CloudSimTags.CLOUDLET_SUBMIT);
     }
 
     /**
@@ -837,7 +1020,7 @@ public class WorkflowEngine extends SimEntity {
      * @param <T> the generic type
      * @param cloudletList the new job list
      */
-    private <T extends Cloudlet> void setJobsList(List<T> jobsList) {
+    public <T extends Cloudlet> void setJobsList(List<T> jobsList) {
         this.jobsList = jobsList;
     }
 
@@ -1013,8 +1196,14 @@ public class WorkflowEngine extends SimEntity {
         gaFlag2=0;
         findBestSchedule=0;
         
+        // Reset GAGWO algorithm flags
+        gagwoPhase=0;
+        gagwoGAIndex=0;
+        gagwoGWOIndex=0;
+        
         GASchedulingAlgorithm.clear();
         PsoScheduling.clear();
+        GAGWOScheduling.clear();
     }
 
 }

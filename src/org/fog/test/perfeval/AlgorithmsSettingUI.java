@@ -36,6 +36,7 @@ import org.jdom2.output.Format;
 import org.jdom2.output.XMLOutputter;
 import org.workflowsim.WorkflowEngine;
 import org.workflowsim.scheduling.GASchedulingAlgorithm;
+import org.workflowsim.scheduling.GAGWOScheduling;
 import org.workflowsim.scheduling.PsoScheduling;
 
 /**
@@ -56,6 +57,7 @@ public class AlgorithmsSettingUI extends JFrame {
 	private final static JPanel AlgorithmsPanel = new JPanel();
 	private final static JPanel psoSettingPanel = new JPanel();
 	private final static JPanel gaSettingPanel = new JPanel();
+	private final static JPanel gagwoSettingPanel = new JPanel();
 	private static HashMap<JLabel, JPanel> LabeltoPanel = new HashMap<JLabel, JPanel>();
 	
 	private static JPanel SettingPane;
@@ -86,6 +88,21 @@ public class AlgorithmsSettingUI extends JFrame {
 	private static JTextField gaiterate = new JTextField();
 	private static JTextField cross = new JTextField();
 	private static JTextField mutate = new JTextField();
+	
+	// GAGWO Algorithm UI Components
+	private static JTextField gagwoGAPopsize = new JTextField();
+	private static JTextField gagwoGAGenerations = new JTextField();
+	private static JTextField gagwoCrossoverProb = new JTextField();
+	private static JTextField gagwoMutationRate = new JTextField();
+	private static JTextField gagwoGWOPopsize = new JTextField();
+	private static JTextField gagwoGWOIterations = new JTextField();
+	private static JTextField gagwoSimNum = new JTextField();
+	private static File gagwosetting;
+	private final static JButton gagwoout = new JButton("Export");
+	private final static JTextField gagwoxml = new JTextField();
+	private final static JButton gagwoselect = new JButton("Select File");
+	private final static JButton gagwoin = new JButton("Import");
+	
 	private static HashMap<String,Object[][]> outputs= new LinkedHashMap<String, Object[][]>();
 	private final static JLabel lblMaxmin = new JLabel("MaxMin");
 	private final static JButton btnAddAlgorithm = new JButton("Add Algorithm");
@@ -163,6 +180,13 @@ public class AlgorithmsSettingUI extends JFrame {
 		lblGa_1.setForeground(Color.blue);
 		AlgorithmsPanel.add(lblGa_1);
 		lblGa_1.addMouseListener(new MouseListener1(){});
+		
+		JLabel lblGagwo_1 = new JLabel("GAGWO");
+		lblGagwo_1.setFont(new Font("Consolas", Font.PLAIN, 16));
+		lblGagwo_1.setBounds(28, 272, 95, 15);
+		lblGagwo_1.setForeground(Color.blue);
+		AlgorithmsPanel.add(lblGagwo_1);
+		lblGagwo_1.addMouseListener(new MouseListener1(){});
 		
 		JLabel lblAlgorithms = new JLabel("Algorithms");
 		lblAlgorithms.setFont(new Font("Consolas", Font.BOLD, 16));
@@ -395,7 +419,7 @@ public class AlgorithmsSettingUI extends JFrame {
 		psoSimNum.setColumns(10);
 		psoSimNum.setBounds(194, 236, 76, 22);
 		psoSettingPanel.add(psoSimNum);
-		LabeltoPanel.put(lblGa_1, gaSettingPanel);
+		
 		gaSettingPanel.setBounds(181, 10, 309, 409);
 		SettingPane.add(gaSettingPanel);
 		gaSettingPanel.setVisible(false);
@@ -552,6 +576,187 @@ public class AlgorithmsSettingUI extends JFrame {
 		gaSimNum.setBounds(189, 234, 76, 22);
 		gaSettingPanel.add(gaSimNum);
 		
+		// ===== GAGWO Algorithm UI Panel =====
+		JLabel lblGagwo = new JLabel("GAGWO Hybrid Algorithm Parameter Setting");
+		lblGagwo.setFont(new Font("Consolas", Font.BOLD, 14));
+		gagwoSettingPanel.setLayout(null);
+		gagwoSettingPanel.setBackground(Color.WHITE);
+		gagwoSettingPanel.setBounds(181, 10, 309, 409);
+		SettingPane.add(gagwoSettingPanel);
+		gagwoSettingPanel.add(lblGagwo);
+		lblGagwo.setBounds(10, 10, 289, 20);
+		
+		// GA Phase Parameters
+		JLabel gagwoLbl1 = new JLabel("GA Population Size:");
+		gagwoLbl1.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl1.setBounds(10, 40, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl1);
+		gagwoGAPopsize.setColumns(8);
+		gagwoGAPopsize.setBounds(160, 37, 60, 20);
+		gagwoSettingPanel.add(gagwoGAPopsize);
+		
+		JLabel gagwoLbl2 = new JLabel("GA Generations:");
+		gagwoLbl2.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl2.setBounds(10, 65, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl2);
+		gagwoGAGenerations.setColumns(8);
+		gagwoGAGenerations.setBounds(160, 62, 60, 20);
+		gagwoSettingPanel.add(gagwoGAGenerations);
+		
+		JLabel gagwoLbl3 = new JLabel("GA Crossover Prob:");
+		gagwoLbl3.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl3.setBounds(10, 90, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl3);
+		gagwoCrossoverProb.setColumns(8);
+		gagwoCrossoverProb.setBounds(160, 87, 60, 20);
+		gagwoSettingPanel.add(gagwoCrossoverProb);
+		
+		JLabel gagwoLbl4 = new JLabel("GA Mutation Rate:");
+		gagwoLbl4.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl4.setBounds(10, 115, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl4);
+		gagwoMutationRate.setColumns(8);
+		gagwoMutationRate.setBounds(160, 112, 60, 20);
+		gagwoSettingPanel.add(gagwoMutationRate);
+		
+		// GWO Phase Parameters
+		JLabel gagwoLbl5 = new JLabel("GWO Pack Size:");
+		gagwoLbl5.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl5.setBounds(10, 145, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl5);
+		gagwoGWOPopsize.setColumns(8);
+		gagwoGWOPopsize.setBounds(160, 142, 60, 20);
+		gagwoSettingPanel.add(gagwoGWOPopsize);
+		
+		JLabel gagwoLbl6 = new JLabel("GWO Iterations:");
+		gagwoLbl6.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl6.setBounds(10, 170, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl6);
+		gagwoGWOIterations.setColumns(8);
+		gagwoGWOIterations.setBounds(160, 167, 60, 20);
+		gagwoSettingPanel.add(gagwoGWOIterations);
+		
+		JLabel gagwoLbl7 = new JLabel("Repeated experiment:");
+		gagwoLbl7.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoLbl7.setBounds(10, 195, 140, 15);
+		gagwoSettingPanel.add(gagwoLbl7);
+		gagwoSimNum.setColumns(8);
+		gagwoSimNum.setBounds(160, 192, 60, 20);
+		gagwoSettingPanel.add(gagwoSimNum);
+		
+		gagwoout.setFont(new Font("Consolas", Font.PLAIN, 11));
+		gagwoout.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				Element root = new Element("GAGWO");
+				Document dom = new Document(root);
+				Element e1 = new Element("GA_Population_Size");
+				e1.setText(gagwoGAPopsize.getText());
+				root.addContent(e1);
+				Element e2 = new Element("GA_Generations");
+				e2.setText(gagwoGAGenerations.getText());
+				root.addContent(e2);
+				Element e3 = new Element("GA_Crossover_Prob");
+				e3.setText(gagwoCrossoverProb.getText());
+				root.addContent(e3);
+				Element e4 = new Element("GA_Mutation_Rate");
+				e4.setText(gagwoMutationRate.getText());
+				root.addContent(e4);
+				Element e5 = new Element("GWO_Pack_Size");
+				e5.setText(gagwoGWOPopsize.getText());
+				root.addContent(e5);
+				Element e6 = new Element("GWO_Iterations");
+				e6.setText(gagwoGWOIterations.getText());
+				root.addContent(e6);
+				Element e7 = new Element("Repeated_experiment");
+				e7.setText(gagwoSimNum.getText());
+				root.addContent(e7);
+				Format format = Format.getCompactFormat();
+	            format.setIndent(" ");
+				XMLOutputter outputter=new XMLOutputter(format);
+				Date date = new Date();
+				String d = new SimpleDateFormat("yyyyMMddHHmmss").format(date);
+				try {
+					File file = new File("parameter-setting/GAGWO/gagwosetting"+d+".xml");
+					file.getParentFile().mkdirs();
+					outputter.output(dom, new FileOutputStream(file));
+					System.out.println("GAGWO settings exported successfully");
+					Runtime.getRuntime().exec(
+							"rundll32 SHELL32.DLL,ShellExec_RunDLL "
+							+ "Explorer.exe /select," + file.getAbsolutePath());
+				} catch (FileNotFoundException e1) {
+					e1.printStackTrace();
+				} catch (IOException e1) {
+					e1.printStackTrace();
+				}
+			}
+		});
+		gagwoout.setBounds(80, 230, 80, 23);
+		gagwoSettingPanel.add(gagwoout);
+		
+		gagwoxml.setFont(new Font("Consolas", Font.PLAIN, 10));
+		gagwoxml.setColumns(10);
+		gagwoxml.setBounds(10, 265, 289, 20);
+		gagwoSettingPanel.add(gagwoxml);
+		
+		gagwoselect.setFont(new Font("Consolas", Font.PLAIN, 10));
+		gagwoselect.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				JFileChooser jfc=new JFileChooser();
+		        jfc.setFileSelectionMode(JFileChooser.FILES_ONLY);
+		        jfc.setCurrentDirectory(new File("parameter-setting/GAGWO"));
+		        FileNameExtensionFilter filter = new FileNameExtensionFilter("xml files(*.xml)", "xml");
+		        jfc.setFileFilter(filter);
+		        jfc.showDialog(new JLabel(), "select");
+		        if(jfc.getSelectedFile()!=null){
+		        	gagwosetting = jfc.getSelectedFile();
+		        	gagwoxml.setText(gagwosetting.getPath());
+		        	gagwoin.setEnabled(true);
+		        }
+			}
+		});
+		gagwoselect.setBounds(80, 295, 80, 23);
+		gagwoSettingPanel.add(gagwoselect);
+		
+		gagwoin.setFont(new Font("Consolas", Font.PLAIN, 10));
+		gagwoin.addActionListener(new ActionListener() {
+			public void actionPerformed(ActionEvent e) {
+				SAXBuilder builder = new SAXBuilder();
+				Document dom = null;
+				try {
+					dom = builder.build(gagwosetting);
+				} catch (JDOMException e1) {
+					e1.printStackTrace();
+				} catch (IOException e1) {
+					e1.printStackTrace();
+				}
+	            Element root = dom.getRootElement();
+	            List<Element> list = root.getChildren();
+	            for (Element node : list) {
+	            	if("GA_Population_Size".equals(node.getName()))
+	            		gagwoGAPopsize.setText(node.getText());
+	            	else if("GA_Generations".equals(node.getName()))
+	            		gagwoGAGenerations.setText(node.getText());
+	            	else if("GA_Crossover_Prob".equals(node.getName()))
+	            		gagwoCrossoverProb.setText(node.getText());
+	            	else if("GA_Mutation_Rate".equals(node.getName()))
+	            		gagwoMutationRate.setText(node.getText());
+	            	else if("GWO_Pack_Size".equals(node.getName()))
+	            		gagwoGWOPopsize.setText(node.getText());
+	            	else if("GWO_Iterations".equals(node.getName()))
+	            		gagwoGWOIterations.setText(node.getText());
+	            	else if("Repeated_experiment".equals(node.getName()))
+	            		gagwoSimNum.setText(node.getText());
+	            }
+			}
+		});
+		gagwoin.setBounds(80, 330, 80, 23);
+		gagwoin.setEnabled(false);
+		gagwoSettingPanel.add(gagwoin);
+		
+		LabeltoPanel.put(lblGa_1, gaSettingPanel);
+		LabeltoPanel.put(lblGagwo_1, gagwoSettingPanel);
+		gagwoSettingPanel.setVisible(false);
+		
 		CustomASettingPanel.setBounds(181, 10, 309, 409);
 		SettingPane.add(CustomASettingPanel);
 		
@@ -643,6 +848,32 @@ public class AlgorithmsSettingUI extends JFrame {
 			if(!gaSimNum.getText().isEmpty())
 				repeat = Integer.valueOf(gaSimNum.getText());
 			wfEngine.fitnessForGA = new double[GASchedulingAlgorithm.popsize];
+		}catch (Exception e) {
+			return -1;
+		}
+		return repeat;
+	}
+	
+	/**
+	 * 获得所输入的GAGWO(Hybrid GA-GWO)参数设置
+	 * @return 获取成功返回repeat数 未输入返回-1
+	 */
+	public int getgagwosetting(WorkflowEngine wfEngine){
+		int repeat = 0;
+		try{
+			GAGWOScheduling.gaPopsize = Integer.valueOf(gagwoGAPopsize.getText());
+			GAGWOScheduling.gaGenerations = Integer.valueOf(gagwoGAGenerations.getText());
+			GAGWOScheduling.gaCrossoverProb = Double.valueOf(gagwoCrossoverProb.getText());
+			GAGWOScheduling.gaMutationRate = Double.valueOf(gagwoMutationRate.getText());
+			GAGWOScheduling.gwoPopsize = Integer.valueOf(gagwoGWOPopsize.getText());
+			GAGWOScheduling.gwoIterations = Integer.valueOf(gagwoGWOIterations.getText());
+			
+			if(!gagwoSimNum.getText().isEmpty())
+				repeat = Integer.valueOf(gagwoSimNum.getText());
+			
+			// Initialize fitness arrays
+			wfEngine.fitnessForGAGWO = new double[Math.max(GAGWOScheduling.gaPopsize, GAGWOScheduling.gwoPopsize)];
+			GAGWOScheduling.init(0, 0);  // Will be properly initialized when algorithm starts
 		}catch (Exception e) {
 			return -1;
 		}

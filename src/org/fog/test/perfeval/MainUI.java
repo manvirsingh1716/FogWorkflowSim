@@ -1,5 +1,5 @@
 package org.fog.test.perfeval;
-
+// check 4
 import java.awt.Button;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -114,7 +114,7 @@ import jxl.write.biff.RowsExceededException;
 
 @SuppressWarnings("serial")
 public class MainUI extends JFrame {
-	final static String[] algrithmStr = new String[]{"MINMIN","MAXMIN","FCFS","ROUNDROBIN","PSO","GA"};
+	final static String[] algrithmStr = new String[]{"MINMIN","MAXMIN","FCFS","ROUNDROBIN","PSO","GA","GAGWO"};
 	final static String[] objectiveStr = new String[]{"Time","Energy","Cost"};
 	final static String[] inputTypeStr = new String[]{"Montage","CyberShake","Epigenomics","Inspiral","Sipht"};
 	final static String[] nodeSizeStr = new String[]{};
@@ -172,6 +172,7 @@ public class MainUI extends JFrame {
 	private final JCheckBox chckbxRoundrobin = new JCheckBox("ROUNDROBIN");
 	private final JCheckBox chckbxGa = new JCheckBox("GA");
 	private final JCheckBox chckbxPso = new JCheckBox("PSO");
+	private final JCheckBox chckbxGagwo = new JCheckBox("GAGWO");
 	static List<JCheckBox> CheckBoxList = new ArrayList<JCheckBox>();
 	private final JRadioButton rdbtnTime = new JRadioButton("Time",true);
 	private final JRadioButton rdbtnEnergy = new JRadioButton("Energy");
@@ -572,6 +573,12 @@ public class MainUI extends JFrame {
 		CheckBoxList.add(chckbxGa);
 		panel_2.add(chckbxGa);
 		
+		chckbxGagwo.setFont(new Font("Consolas", Font.PLAIN, 12));
+		chckbxGagwo.setBackground(Color.WHITE);
+		chckbxGagwo.setBounds(154, 116, 80, 23);
+		CheckBoxList.add(chckbxGagwo);
+		panel_2.add(chckbxGagwo);
+		
 		rdbtnTime.setFont(new Font("Consolas", Font.PLAIN, 12));
 		rdbtnTime.setBackground(Color.WHITE);
 		rdbtnTime.setBounds(89, 144, 68, 23);
@@ -819,6 +826,42 @@ public class MainUI extends JFrame {
 			            		System.out.println("Finished drawing");
 		            		}
 		            	}
+		            	else if(scheduler_method.equals("GAGWO")){
+		            		if(Settingframe.getgagwosetting(wfEngine) < 0){      //获取所输入的GAGWO参数
+		            			showDialog("GAGWO algorithm parameters are not set , please go to the 'Setting' panel", "error");
+		            			Settingframe.display(scheduler_method);
+		            		}
+		            		else{
+		            			int repeat = Math.max(1, Settingframe.getgagwosetting(wfEngine));
+		            			List<Double[]> repeats = new ArrayList<Double[]>();
+		            			List<Long> times = new ArrayList<Long>();
+		            			for(int i = 0; i < repeat; i++){
+		            				System.out.println("---------------------------For the "+(i+1)+" GAGWO--------------------------");
+		            				long time = StartAlgorithm();
+		            				repeats.add(record.get((record.size()-1)));
+		            				record.remove(record.size()-1);
+		            				times.add(time);
+		            			}
+		            			Double[] mean = GetMean(repeats);repeats=null;
+		            			Double[] algomean = new Double[4];
+		            			algomean[0] = getAlgorithm(scheduler_method);System.out.println(scheduler_method+":");
+		            			algomean[1] = mean[0];System.out.println("Average task execution time = "+mean[0]);
+		            			algomean[2] = mean[1];System.out.println("Average energy consumption = "+mean[1]);
+		            			algomean[3] = mean[2];System.out.println("Average cost = "+mean[2]);
+		            			record.add(algomean);
+		            			if(wfEngine.getoffloadingEngine().getOffloadingStrategy() != null)
+		            				System.out.println("Average offloading Strategy time = " + wfEngine.getAverageOffloadingTime());
+		            			long averageTime = GetAverageTime(times);times=null;
+		            			System.out.println("Average "+scheduler_method+" algorithm execution time = " + averageTime);
+		            			displayTime(averageTime);
+		            			System.out.println("Drawing "+scheduler_method+" iteration figure......");
+		            			showDialog("Drawing", "information");
+		            			Flag = false;
+			            		drawplot(wfEngine.iterateNum, new ArrayList<Double>(wfEngine.gagwoUpdateBest), "Iterations", optimize_objective);
+			            		Flag = true;
+			            		System.out.println("Finished drawing");
+		            		}
+		            	}
 		            	else{//其他算法只支持优化时间
 			            	if(!optimize_objective.equalsIgnoreCase("Time"))
 			            		showDialog(scheduler_method+" doesn't support '"+optimize_objective+"' objective , only support 'Time'", "error");
@@ -889,6 +932,36 @@ public class MainUI extends JFrame {
 			            			List<Long> times = new ArrayList<Long>();
 			            			for(int i = 0; i < repeat; i++){
 			            				System.out.println("---------------------------For the "+(i+1)+" ga--------------------------");
+			            				long time = StartAlgorithm();
+			            				repeats.add(record.get((record.size()-1)));
+			            				record.remove(record.size()-1);
+			            				times.add(time);
+			            			}
+			            			Double[] mean = GetMean(repeats);
+			            			Double[] algomean = new Double[4];
+			            			algomean[0] = getAlgorithm(scheduler_method);System.out.println(scheduler_method+":");
+			            			algomean[1] = mean[0];System.out.println("Average task execution time = "+mean[0]);
+			            			algomean[2] = mean[1];System.out.println("Average energy consumption = "+mean[1]);
+			            			algomean[3] = mean[2];System.out.println("Average cost = "+mean[2]);
+			            			record.add(algomean);
+			            			long averageTime = GetAverageTime(times);
+			            			System.out.println("Average "+scheduler_method+" algorithm execution time = " + averageTime);
+			            			displayTime(averageTime);
+			            		}
+			            	}
+			            	else if(scheduler_method.equals("GAGWO")){
+			            		if(Settingframe.getgagwosetting(wfEngine) < 0){
+			            			showDialog("GAGWO algorithm parameters are not set , please go to the 'Setting' panel", "error");
+			            			Settingframe.display(scheduler_method);
+			            			record.clear();
+			            			break;
+			            		}
+			            		else{
+			            			int repeat = Settingframe.getgagwosetting(wfEngine);
+			            			List<Double[]> repeats = new ArrayList<Double[]>();
+			            			List<Long> times = new ArrayList<Long>();
+			            			for(int i = 0; i < repeat; i++){
+			            				System.out.println("---------------------------For the "+(i+1)+" GAGWO--------------------------");
 			            				long time = StartAlgorithm();
 			            				repeats.add(record.get((record.size()-1)));
 			            				record.remove(record.size()-1);
@@ -1122,6 +1195,8 @@ public class MainUI extends JFrame {
 			 return 5.0;
 		 else if(scheduler_method.equals(algrithmStr[5]))
 			 return 6.0;
+		 else if(scheduler_method.equals(algrithmStr[6]))
+			 return 7.0;
 		 return null;
 	}
 	
@@ -1374,6 +1449,10 @@ public class MainUI extends JFrame {
 	            rowData[i] = data.toArray();
 	            i++;
 	        }
+	        // Fill remaining rows to avoid null entries in JTable rendering.
+	        for (int r = i; r < rowData.length; r++) {
+	        	rowData[r] = new Object[columnNames.length];
+	        }
 	        for(String algo : outputs.keySet()){
 	        	if(algo.contains(algorithm)){
 	        		if(algo.equals(algorithm)){
@@ -1534,11 +1613,14 @@ public class MainUI extends JFrame {
 		public static int clear()
 		{
 			try {
-				if(controller==null)
+				System.out.println("[DEBUG-MainUI.clear] Called for algorithm: " + (wfEngine != null && Parameters.getSchedulingAlgorithm() != null ? Parameters.getSchedulingAlgorithm() : "unknown"));
+				if (wfEngine != null) {
+					wfEngine.jobList.removeAll(wfEngine.jobList);
+					wfEngine.clearFlag();
+				}
+				if (controller == null)
 					return 0;
-				wfEngine.jobList.removeAll(wfEngine.jobList);
 				controller.clear();
-				wfEngine.clearFlag();
 				fogDevices.removeAll(fogDevices);  //清除对象列表
 				FogUtils.set1();
 			    Object[][] rowData = {};

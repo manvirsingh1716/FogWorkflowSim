@@ -1,0 +1,46 @@
+COMPILATION INSTRUCTIONS FOR GAGWO FIX
+=====================================
+
+You need to recompile these 3 modified Java files:
+
+1. src/org/workflowsim/WorkflowPlanner.java
+2. src/org/fog/test/perfeval/MainUI.java  
+3. src/org/fog/entities/FogBroker.java (already has debug from before)
+
+STEP 1: Navigate to project directory
+-------------------------------------
+cd /home/manvir/Btech/Minor
+
+STEP 2: Compile the modified files
+-----------------------------------
+javac -cp "bin:jars/poi-3.17/lib/*" -d bin src/org/workflowsim/WorkflowPlanner.java
+javac -cp "bin:jars/poi-3.17/lib/*" -d bin src/org/fog/test/perfeval/MainUI.java
+
+(The FogBroker should already be compiled if you compiled it before)
+
+STEP 3: Run the UI again
+------------------------
+cd bin
+java -cp ".:../jars/poi-3.17/lib/*" org.fog.test.perfeval.MainUI
+
+STEP 4: Check if these debug messages now appear
+-------------------------------------------------
+BEFORE simulation starts, you should see:
+  [DEBUG-MainUI.clear] Called for algorithm: ...
+
+DURING simulation startup, you should see:
+  [DEBUG-WorkflowPlanner.startEntity] Scheduling START_SIMULATION...
+  [DEBUG-WorkflowPlanner.processEvent] START_SIMULATION received...
+  [DEBUG-ClusteringEngine] JOB_SUBMIT received...
+  [DEBUG-WorkflowEngine] processJobSubmit() called...
+  [DEBUG] FogBroker.processCloudletSubmit() called...
+
+If you see these messages, we can identify WHERE the chain breaks.
+If you DON'T see them, that tells us which component is failing.
+
+NOTES:
+------
+- If you get compilation errors, the syntax might have issues
+- Make sure you have Java 1.8 (javac -version should show 1.8.x)
+- The bin/ directory should already exist from previous builds
+- If bin/ doesn't exist, create it: mkdir -p bin

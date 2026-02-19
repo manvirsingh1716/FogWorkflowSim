@@ -259,6 +259,7 @@ public final class ClusteringEngine extends SimEntity {
                 break;
             case WorkflowSimTags.JOB_SUBMIT:
                 List list = (List) ev.getData();
+                System.out.println("[DEBUG-ClusteringEngine] JOB_SUBMIT received with " + list.size() + " tasks");
                 setTaskList(list);
                 /**
                  * It doesn't mean we must do clustering here because by default
@@ -272,6 +273,7 @@ public final class ClusteringEngine extends SimEntity {
                  * the workflow execution
                  */
                 processDatastaging();
+                System.out.println("[DEBUG-ClusteringEngine] Sending JOB_SUBMIT to WorkflowEngine with " + getJobList().size() + " jobs");
                 sendNow(this.workflowEngineId, WorkflowSimTags.JOB_SUBMIT, getJobList());
                 break;
             case CloudSimTags.END_OF_SIMULATION:
