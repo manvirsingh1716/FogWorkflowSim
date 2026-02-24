@@ -363,21 +363,34 @@ public class FogBroker extends PowerDatacenterBroker{
     		//setVmState(vmId);
     		scheduledList.add(cloudletList.get(i));
     	}
+    	List<Cloudlet> toSubmit = new ArrayList<Cloudlet>();
     	for (Cloudlet cloudlet : scheduledList) {
             int vmId = cloudlet.getVmId();
             double delay = 0.0;
             if (Parameters.getOverheadParams().getQueueDelay() != null) {
                 delay = Parameters.getOverheadParams().getQueueDelay(cloudlet);
             }
-           // System.out.println("delay:"+delay);
-           // System.out.println("FogBroker.processCloudletUpdateForPSOInit提交给"+getVmsToDatacentersMap().get(vmId)+"号数据中心"+vmId+"号虚拟机的任务："+cloudlet.getCloudletId());
-            
-            schedule(getVmsToDatacentersMap().get(vmId), delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+            Integer datacenterId = getVmsToDatacentersMap().get(vmId);
+            if (datacenterId == null && !getVmsToDatacentersMap().isEmpty()) {
+                Map.Entry<Integer, Integer> entry = getVmsToDatacentersMap().entrySet().iterator().next();
+                vmId = entry.getKey();
+                cloudlet.setVmId(vmId);
+                datacenterId = entry.getValue();
+            }
+            if (datacenterId != null) {
+                schedule(datacenterId, delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+                toSubmit.add(cloudlet);
+            } else {
+                System.out.println("[PSO-Init] No datacenter mapping for vmId=" + vmId + ", skipping submit.");
+            }
         }
         //把Cloudlets交由数据中心处理以后，从CloudletList中移除这些任务，并向CloudletSubmittedList中添加这些任务
-        getCloudletList().removeAll(scheduledList);
-        getCloudletSubmittedList().addAll(scheduledList);
-        cloudletsSubmitted += scheduledList.size();
+        getCloudletList().removeAll(toSubmit);
+        getCloudletSubmittedList().addAll(toSubmit);
+        cloudletsSubmitted += toSubmit.size();
+        if (toSubmit.isEmpty() && !cloudletList.isEmpty()) {
+            schedule(getId(), 0.1, WorkflowSimTags.CLOUDLET_UPDATE);
+        }
     }
 
     protected void processCloudletUpdateForPSOUpdate(SimEvent ev) {
@@ -395,18 +408,34 @@ public class FogBroker extends PowerDatacenterBroker{
     		//setVmState(vmId);
     		scheduledList.add(cloudletList.get(i));
     	}
+    	List<Cloudlet> toSubmit = new ArrayList<Cloudlet>();
     	for (Cloudlet cloudlet : scheduledList) {
             int vmId = cloudlet.getVmId();
             double delay = 0.0;
             if (Parameters.getOverheadParams().getQueueDelay() != null) {
                 delay = Parameters.getOverheadParams().getQueueDelay(cloudlet);
             }
-            schedule(getVmsToDatacentersMap().get(vmId), delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+            Integer datacenterId = getVmsToDatacentersMap().get(vmId);
+            if (datacenterId == null && !getVmsToDatacentersMap().isEmpty()) {
+                Map.Entry<Integer, Integer> entry = getVmsToDatacentersMap().entrySet().iterator().next();
+                vmId = entry.getKey();
+                cloudlet.setVmId(vmId);
+                datacenterId = entry.getValue();
+            }
+            if (datacenterId != null) {
+                schedule(datacenterId, delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+                toSubmit.add(cloudlet);
+            } else {
+                System.out.println("[PSO-Update] No datacenter mapping for vmId=" + vmId + ", skipping submit.");
+            }
         }
         //把Cloudlets交由数据中心处理以后，从CloudletList中移除这些任务，并向CloudletSubmittedList中添加这些任务
-        getCloudletList().removeAll(scheduledList);
-        getCloudletSubmittedList().addAll(scheduledList);
-        cloudletsSubmitted += scheduledList.size();
+        getCloudletList().removeAll(toSubmit);
+        getCloudletSubmittedList().addAll(toSubmit);
+        cloudletsSubmitted += toSubmit.size();
+        if (toSubmit.isEmpty() && !cloudletList.isEmpty()) {
+            schedule(getId(), 0.1, WorkflowSimTags.CLOUDLET_UPDATE);
+        }
     }
     
     protected void processCloudletUpdateForPSOGbest(SimEvent ev) {
@@ -420,18 +449,34 @@ public class FogBroker extends PowerDatacenterBroker{
     		//setVmState(vmId);
     		scheduledList.add(cloudletList.get(i));
     	}
+    	List<Cloudlet> toSubmit = new ArrayList<Cloudlet>();
     	for (Cloudlet cloudlet : scheduledList) {
             int vmId = cloudlet.getVmId();
             double delay = 0.0;
             if (Parameters.getOverheadParams().getQueueDelay() != null) {
                 delay = Parameters.getOverheadParams().getQueueDelay(cloudlet);
             }
-            schedule(getVmsToDatacentersMap().get(vmId), delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+            Integer datacenterId = getVmsToDatacentersMap().get(vmId);
+            if (datacenterId == null && !getVmsToDatacentersMap().isEmpty()) {
+                Map.Entry<Integer, Integer> entry = getVmsToDatacentersMap().entrySet().iterator().next();
+                vmId = entry.getKey();
+                cloudlet.setVmId(vmId);
+                datacenterId = entry.getValue();
+            }
+            if (datacenterId != null) {
+                schedule(datacenterId, delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+                toSubmit.add(cloudlet);
+            } else {
+                System.out.println("[PSO-Gbest] No datacenter mapping for vmId=" + vmId + ", skipping submit.");
+            }
         }
         //把Cloudlets交由数据中心处理以后，从CloudletList中移除这些任务，并向CloudletSubmittedList中添加这些任务
-        getCloudletList().removeAll(scheduledList);
-        getCloudletSubmittedList().addAll(scheduledList);
-        cloudletsSubmitted += scheduledList.size();
+        getCloudletList().removeAll(toSubmit);
+        getCloudletSubmittedList().addAll(toSubmit);
+        cloudletsSubmitted += toSubmit.size();
+        if (toSubmit.isEmpty() && !cloudletList.isEmpty()) {
+            schedule(getId(), 0.1, WorkflowSimTags.CLOUDLET_UPDATE);
+        }
     }
     
     protected void processCloudletUpdateForGAInit(SimEvent ev) {
