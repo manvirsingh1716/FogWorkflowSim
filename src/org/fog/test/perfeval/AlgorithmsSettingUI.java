@@ -94,8 +94,7 @@ public class AlgorithmsSettingUI extends JFrame {
 	private static JTextField gagwoDEGenerations = new JTextField();
 	private static JTextField gagwoDEF = new JTextField();
 	private static JTextField gagwoDECr = new JTextField();
-	private static JTextField gagwoGWOPopsize = new JTextField();
-	private static JTextField gagwoGWOIterations = new JTextField();
+	private static JTextField gagwo2optMaxIterations = new JTextField();
 	private static JTextField gagwoSimNum = new JTextField();
 	private static File gagwosetting;
 	private final static JButton gagwoout = new JButton("Export");
@@ -619,22 +618,14 @@ public class AlgorithmsSettingUI extends JFrame {
 		gagwoDECr.setBounds(160, 112, 60, 20);
 		gagwoSettingPanel.add(gagwoDECr);
 		
-		// GWO Phase Parameters
-		JLabel gagwoLbl5 = new JLabel("GWO Pack Size:");
+		// 2-opt Local Search Phase Parameters
+		JLabel gagwoLbl5 = new JLabel("2-opt Max Iterations:");
 		gagwoLbl5.setFont(new Font("Consolas", Font.PLAIN, 11));
 		gagwoLbl5.setBounds(10, 145, 140, 15);
 		gagwoSettingPanel.add(gagwoLbl5);
-		gagwoGWOPopsize.setColumns(8);
-		gagwoGWOPopsize.setBounds(160, 142, 60, 20);
-		gagwoSettingPanel.add(gagwoGWOPopsize);
-		
-		JLabel gagwoLbl6 = new JLabel("GWO Iterations:");
-		gagwoLbl6.setFont(new Font("Consolas", Font.PLAIN, 11));
-		gagwoLbl6.setBounds(10, 170, 140, 15);
-		gagwoSettingPanel.add(gagwoLbl6);
-		gagwoGWOIterations.setColumns(8);
-		gagwoGWOIterations.setBounds(160, 167, 60, 20);
-		gagwoSettingPanel.add(gagwoGWOIterations);
+		gagwo2optMaxIterations.setColumns(8);
+		gagwo2optMaxIterations.setBounds(160, 142, 60, 20);
+		gagwoSettingPanel.add(gagwo2optMaxIterations);
 		
 		JLabel gagwoLbl7 = new JLabel("Repeated experiment:");
 		gagwoLbl7.setFont(new Font("Consolas", Font.PLAIN, 11));
@@ -661,12 +652,9 @@ public class AlgorithmsSettingUI extends JFrame {
 				Element e4 = new Element("DE_Crossover_Rate");
 				e4.setText(gagwoDECr.getText());
 				root.addContent(e4);
-				Element e5 = new Element("GWO_Pack_Size");
-				e5.setText(gagwoGWOPopsize.getText());
-				root.addContent(e5);
-				Element e6 = new Element("GWO_Iterations");
-				e6.setText(gagwoGWOIterations.getText());
-				root.addContent(e6);
+			Element e5 = new Element("TwoOpt_Max_Iterations");
+			e5.setText(gagwo2optMaxIterations.getText());
+			root.addContent(e5);
 				Element e7 = new Element("Repeated_experiment");
 				e7.setText(gagwoSimNum.getText());
 				root.addContent(e7);
@@ -740,10 +728,8 @@ public class AlgorithmsSettingUI extends JFrame {
 						gagwoDEF.setText(node.getText());
 					else if("DE_Crossover_Rate".equals(node.getName()))
 						gagwoDECr.setText(node.getText());
-					else if("GWO_Pack_Size".equals(node.getName()))
-						gagwoGWOPopsize.setText(node.getText());
-					else if("GWO_Iterations".equals(node.getName()))
-						gagwoGWOIterations.setText(node.getText());
+			else if("TwoOpt_Max_Iterations".equals(node.getName()))
+					gagwo2optMaxIterations.setText(node.getText());
 					else if("Repeated_experiment".equals(node.getName()))
 						gagwoSimNum.setText(node.getText());
 				}
@@ -865,14 +851,13 @@ public class AlgorithmsSettingUI extends JFrame {
 			GAGWOScheduling.deGenerations = Integer.valueOf(gagwoDEGenerations.getText());
 			GAGWOScheduling.deF = Double.valueOf(gagwoDEF.getText());
 			GAGWOScheduling.deCr = Double.valueOf(gagwoDECr.getText());
-			GAGWOScheduling.gwoPopsize = Integer.valueOf(gagwoGWOPopsize.getText());
-			GAGWOScheduling.gwoIterations = Integer.valueOf(gagwoGWOIterations.getText());
+			GAGWOScheduling.twoOptMaxIterations = Integer.valueOf(gagwo2optMaxIterations.getText());
 			
 			if(!gagwoSimNum.getText().isEmpty())
 				repeat = Integer.valueOf(gagwoSimNum.getText());
 			
 			// Initialize fitness arrays
-			wfEngine.fitnessForGAGWO = new double[Math.max(GAGWOScheduling.dePopsize, GAGWOScheduling.gwoPopsize)];
+			wfEngine.fitnessForGAGWO = new double[Math.max(GAGWOScheduling.dePopsize, GAGWOScheduling.twoOptMaxIterations)];
 			// Note: GAGWOScheduling.init() will be called by FogBroker when algorithm starts
 			// Do NOT initialize with 0,0 here as it will create invalid schedules
 		}catch (Exception e) {

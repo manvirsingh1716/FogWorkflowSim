@@ -74,9 +74,9 @@ public class WorkflowEngine extends SimEntity {
     public static int gagwoFindBestSchedule=0;
     
     // GAGWO Algorithm Variables
-    public static int gagwoPhase=0;                     // 0: DE phase, 1: GWO refinement phase
+    public static int gagwoPhase=0;                     // 0: DE phase, 1: 2-opt refinement phase
     public static int gagwoDEIndex=0;                   // Index for DE fitness evaluation
-    public static int gagwoGWOIndex=0;                  // Index for GWO fitness evaluation
+    public static int gagwo2optIndex=0;                 // Index for 2-opt fitness evaluation
     public static double fitnessForGAGWO[];             // Fitness array for GAGWO
     public static List<Double> gagwoUpdateBest = new ArrayList<Double>();  // Best fitness per iteration
     public int iterateNum=0;
@@ -541,6 +541,7 @@ public class WorkflowEngine extends SimEntity {
 	}
 
     private void init() throws Exception {
+    	 System.out.println("[DEBUG-init] Called. CloudSim.clock BEFORE reset: " + CloudSim.clock());
 		 for(Job job:jobList) {
 			 getJobsList().add(job);
 			 for(Task task : job.getTaskList()){
@@ -551,6 +552,7 @@ public class WorkflowEngine extends SimEntity {
 			 }
 		 }
 		 CloudSim.clock=0.1;
+		 System.out.println("[DEBUG-init] CloudSim.clock AFTER reset: " + CloudSim.clock());
 		 for (int i = 0; i < getSchedulerIds().size(); i++) {
              sendNow(getSchedulerId(i), CloudSimTags.CLEAR, null);
          }
@@ -723,6 +725,7 @@ public class WorkflowEngine extends SimEntity {
         
         if(getJobsList().isEmpty() && jobsSubmitted == 0) {
 			if(gagwoFindBestSchedule == 1) {
+				System.out.println("[DEBUG-FINAL] gagwoFindBestSchedule==1, calling updateExecutionTime()");
 				updatebest.addAll(gagwoUpdateBest);
 				getController().updateExecutionTime();
 				sendNow(getSchedulerId(0), CloudSimTags.END_OF_SIMULATION, null);
@@ -797,13 +800,13 @@ public class WorkflowEngine extends SimEntity {
                             // DE finished or stagnated, switch to GWO phase
                             System.out.println("DE Phase Complete. Best Fitness: " + GAGWOScheduling.debestFitness);
                             if (deStopEarly) {
-                                System.out.println("DE Early Stop: no improvement, switching to GWO");
+                                System.out.println("DE Early Stop: no improvement, switching to 2-opt");
                             }
-                            GAGWOScheduling.initGWOPhase(GAGWOScheduling.debestFitness);
+                            // Will initialize 2-opt on first iteration of phase 1
                             gagwoPhase = 1;
                             iterateNum = 0;
                             gagwoDEIndex = 0;
-                            gagwoGWOIndex = 0;
+                            gagwo2optIndex = 0;
                             FogBroker.count = 0;
                             init();
         				}
@@ -813,41 +816,48 @@ public class WorkflowEngine extends SimEntity {
         			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
         		}
         	}
-        	// ===== GWO REFINEMENT PHASE =====
+        	// ===== 2-OPT LOCAL SEARCH REFINEMENT PHASE =====
         	else if(gagwoPhase == 1) {
-        		if(gagwoGWOIndex < GAGWOScheduling.gwoPopsize) {
-        			// Evaluating initial GWO pack
+        		if(gagwo2optIndex == 0) {
+        			// Initialize 2-opt phase with best DE solution
+        			GAGWOScheduling.init2optPhase(GAGWOScheduling.debestFitness);
+        			gagwo2optIndex = 1;
+        		}
+        		
+        		// 2-opt local search - try swapping pairs of tasks
+        		int maxSwaps = (GAGWOScheduling.taskNum * GAGWOScheduling.taskNum);  // Try all pairs
+        		int twoOptIter = gagwo2optIndex - 1;
+        		
+        		if(twoOptIter < maxSwaps) {
+        			// Generate candidate by swapping tasks
+        			int[] candidate = GAGWOScheduling.execute2optPhase(twoOptIter, maxSwaps);
         			FogBroker.count++;
-        			fitnessForGAGWO[gagwoGWOIndex] = caculatefitness();
-        			gagwoGWOIndex++;
+        			double candidateFitness = caculatefitness();
         			
-        			if(gagwoGWOIndex == GAGWOScheduling.gwoPopsize) {
-        				// Update alpha, beta, delta wolves
-        				double[] fitnesses = new double[GAGWOScheduling.gwoPopsize];
-        				System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gwoPopsize);
-        				GAGWOScheduling.updateGWOPack(fitnesses);
-        				gagwoUpdateBest.add(GAGWOScheduling.gwoAlphaFitness);
-        				System.out.println("GWO Iteration " + (iterateNum+1) + " Best Fitness: " + GAGWOScheduling.gwoAlphaFitness);
-                        boolean gwoStopEarly = GAGWOScheduling.updateGWOStagnation(GAGWOScheduling.gwoAlphaFitness);
-					
-                        if(iterateNum < GAGWOScheduling.gwoIterations - 1 && !gwoStopEarly) {
-        					iterateNum++;
-        					GAGWOScheduling.executeGWOPhase(iterateNum, GAGWOScheduling.gwoIterations);
-        					gagwoGWOIndex = 0;
-        					init();
-        				} else {
-                            // GWO finished or stagnated
-        					System.out.println("GWO Phase Complete. Final Best Fitness: " + GAGWOScheduling.gwoAlphaFitness);
-                            endTime = System.currentTimeMillis();
-                            algorithmTime = endTime - getScheduler(0).startTime;
-                            gagwoFindBestSchedule = 1;
-                            init();
-                            sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
-                            return;
+        			// Get current best for comparison
+        			if(candidateFitness < GAGWOScheduling.twoOptCurrentFitness) {
+        				// Better solution, update current
+        				GAGWOScheduling.twoOptCurrentSchedule = candidate.clone();
+        				GAGWOScheduling.twoOptCurrentFitness = candidateFitness;
+        				if(candidateFitness < GAGWOScheduling.twoOptBestFitness) {
+        					GAGWOScheduling.twoOptBestSchedule = candidate.clone();
+        					GAGWOScheduling.twoOptBestFitness = candidateFitness;
+        					System.out.println("2-opt Iteration " + twoOptIter + " - Improved to: " + candidateFitness);
         				}
         			}
+        			
+        			gagwo2optIndex++;
         			init();
         			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+        		} else {
+        			// 2-opt completed - convergence reached (all pairs tried)
+        			System.out.println("2-opt Phase Complete. Final Best Fitness: " + GAGWOScheduling.twoOptBestFitness);
+        			endTime = System.currentTimeMillis();
+        			algorithmTime = endTime - getScheduler(0).startTime;
+        			gagwoFindBestSchedule = 1;
+        			init();
+        			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+        			return;
         		}
         	}
         } else {
@@ -1205,7 +1215,7 @@ public class WorkflowEngine extends SimEntity {
         // Reset GAGWO algorithm flags
         gagwoPhase=0;
         gagwoDEIndex=0;
-        gagwoGWOIndex=0;
+        gagwo2optIndex=0;
         
         GASchedulingAlgorithm.clear();
         PsoScheduling.clear();

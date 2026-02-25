@@ -198,6 +198,7 @@ public class Controller extends SimEntity{
 		TotalExecutionTime = CloudSim.clock();
 		TotalEnergy = getmobile().getEnergyConsumption();
 		TotalCost = cost;
+		System.out.println("[DEBUG-updateExecutionTime] CloudSim.clock=" + CloudSim.clock() + ", TotalExecutionTime=" + TotalExecutionTime);
 	}
 
 	private void printPowerDetails() {

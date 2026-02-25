@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The Hybrid DE-GWO (Differential Evolution - Grey Wolf Optimizer) Algorithm
- * Sequential execution: DE phase first, then GWO phase for refinement
+ * The Hybrid DE+2-opt (Differential Evolution + 2-opt Local Search) Algorithm
+ * Sequential execution: DE phase first, then 2-opt local search for refinement
  * 
  * @since FogWorkflowSim Toolkit 1.0
  * @author Hybrid Algorithm Implementation
@@ -22,9 +22,8 @@ public class GAGWOScheduling {
 	public static double deF;                              // DE mutation factor (0.5 - 2.0)
 	public static double deCr;                             // DE crossover rate (0.0 - 1.0)
 	
-	// ===== GWO Parameters =====
-	public static int gwoPopsize;                          // GWO population size (pack size)
-	public static int gwoIterations;                       // GWO iterations
+	// ===== 2-opt Parameters =====
+	public static int twoOptMaxIterations;                 // 2-opt maximum iterations (0 = unlimited until convergence)
 	
 	// ===== Shared Data =====
 	public static int taskNum;                             // Number of tasks
@@ -36,27 +35,24 @@ public class GAGWOScheduling {
 	public static double debestFitness = Double.MAX_VALUE;
 	public static int[] debestSchedule;
 	
-	// ===== GWO Phase Variables =====
-	public static ArrayList<int[]> gwoSchedules = new ArrayList<int[]>();    // Current wolves positions
-	public static int[] gwoAlpha;                                             // Best wolf
-	public static int[] gwoBeta;                                              // Second best wolf
-	public static int[] gwoDelta;                                             // Third best wolf
-	public static double gwoAlphaFitness = Double.MAX_VALUE;
-	public static double gwoBetaFitness = Double.MAX_VALUE;
-	public static double gwoDeltaFitness = Double.MAX_VALUE;
+	// ===== 2-opt Local Search Phase Variables =====
+	public static int[] twoOptCurrentSchedule;                                // Current solution being refined
+	public static int[] twoOptBestSchedule;                                   // Best solution found
+	public static double twoOptBestFitness = Double.MAX_VALUE;               // Best fitness found
+	public static double twoOptCurrentFitness = Double.MAX_VALUE;            // Current fitness
 	
 	// ===== Control Variables =====
 	public static int initFlag = 0;
-	public static int currentPhase = 0;                    // 0: DE, 1: GWO
+	public static int currentPhase = 0;                    // 0: DE, 1: 2-opt
 	public static int deStartIndex = 0;                    // Index for DE fitness evaluation
-	public static int gwoStartIndex = 0;                   // Index for GWO fitness evaluation
+	public static int twoOptStartIndex = 0;               // Index for 2-opt fitness evaluation
 	public static List<Double> fitness = new ArrayList<Double>();
 	public static List<Double> updatebest = new ArrayList<Double>();
 	private static double[] lastFitness;
 	private static double lastBestDE = Double.MAX_VALUE;
-	private static double lastBestGWO = Double.MAX_VALUE;
+	private static double lastBest2opt = Double.MAX_VALUE;
 	private static int deStagnation = 0;
-	private static int gwoStagnation = 0;
+	private static int twoOptStagnation = 0;
 	private static int maxStagnation = 3;
 	
 	/**
@@ -69,10 +65,9 @@ public class GAGWOScheduling {
 		// Initialize DE best schedule
 		debestSchedule = new int[taskNum];
 		
-		// Initialize GWO wolves
-		gwoAlpha = new int[taskNum];
-		gwoBeta = new int[taskNum];
-		gwoDelta = new int[taskNum];
+		// Initialize 2-opt variables
+		twoOptCurrentSchedule = new int[taskNum];
+		twoOptBestSchedule = new int[taskNum];
 		
 		// Generate initial DE population randomly
 		deSchedules.clear();
@@ -88,9 +83,9 @@ public class GAGWOScheduling {
 		currentPhase = 0;  // Start with DE phase
 		deStartIndex = 0;
 		lastBestDE = Double.MAX_VALUE;
-		lastBestGWO = Double.MAX_VALUE;
+		lastBest2opt = Double.MAX_VALUE;
 		deStagnation = 0;
-		gwoStagnation = 0;
+		twoOptStagnation = 0;
 	}
 	
 	/**
@@ -177,129 +172,85 @@ public class GAGWOScheduling {
 		return deStagnation >= maxStagnation;
 	}
 
-	public static boolean updateGWOStagnation(double bestFitness) {
-		if (bestFitness + 1e-9 < lastBestGWO) {
-			lastBestGWO = bestFitness;
-			gwoStagnation = 0;
+	public static boolean update2optStagnation(double bestFitness) {
+		if (bestFitness + 1e-9 < lastBest2opt) {
+			lastBest2opt = bestFitness;
+			twoOptStagnation = 0;
 			return false;
 		}
-		gwoStagnation++;
-		return gwoStagnation >= maxStagnation;
+		twoOptStagnation++;
+		return twoOptStagnation >= maxStagnation;
 	}
 	
 	/**
-	 * Initialize GWO phase using best DE solution
+	 * Initialize 2-opt phase using best DE solution
 	 */
-	public static void initGWOPhase(double debestFitnessValue) {
-		gwoAlphaFitness = debestFitnessValue;
-		gwoAlpha = debestSchedule.clone();
-		gwoBetaFitness = Double.MAX_VALUE;
-		gwoDeltaFitness = Double.MAX_VALUE;
-		lastBestGWO = Double.MAX_VALUE;
-		gwoStagnation = 0;
-		
-		gwoSchedules.clear();
-		
-		// Initialize pack with variations of the best DE solution
-		for (int i = 0; i < gwoPopsize; i++) {
-			int[] wolf = debestSchedule.clone();
-			// Apply small random perturbations
-			if (i > 0) {  // Don't perturb the alpha wolf
-				int perturbations = RNG.nextInt(Math.max(1, taskNum / 10));
-				for (int p = 0; p < perturbations; p++) {
-					int taskIdx = RNG.nextInt(taskNum);
-					wolf[taskIdx] = RNG.nextInt(vmNum);
-				}
-			}
-			gwoSchedules.add(wolf);
-		}
-		
-		currentPhase = 1;  // Switch to GWO phase
-		gwoStartIndex = 0;
+	public static void init2optPhase(double debestFitnessValue) {
+		twoOptCurrentSchedule = debestSchedule.clone();
+		twoOptBestSchedule = debestSchedule.clone();
+		twoOptCurrentFitness = debestFitnessValue;
+		twoOptBestFitness = debestFitnessValue;
+		lastBest2opt = Double.MAX_VALUE;
+		twoOptStagnation = 0;
+		currentPhase = 1;  // Switch to 2-opt phase
+		twoOptStartIndex = 0;
 	}
 	
 	/**
-	 * Execute GWO phase - grey wolf hunting strategy
+	 * Execute 2-opt local search - try all pairs of task swaps
+	 * Returns the candidate for next evaluation (single mission per iteration)
 	 */
-	public static void executeGWOPhase(int iteration, int maxIteration) {
-		if (gwoSchedules.size() == 0) return;
+	public static int[] execute2optPhase(int iteration, int maxIteration) {
+		// Try swapping pair of tasks and return the best candidate
+		// This is called once per iteration, evaluating one candidate
 		
-		// Calculate a (linearly decreases from 2 to 0)
-		double a = 2.0 - (2.0 * iteration / maxIteration);
+		// Schedule 2-opt move: try swapping tasks i and j
+		int taskIdx1 = (iteration / taskNum) % taskNum;  // Which task to swap
+		int taskIdx2 = iteration % taskNum;              // With which other task
 		
-		// Update each wolf's position
-		for (int i = 0; i < gwoSchedules.size(); i++) {
-			int[] wolf = gwoSchedules.get(i);
-			int[] newWolf = new int[taskNum];
-			
-			for (int j = 0; j < taskNum; j++) {
-				// Calculate distances
-				double d_alpha = Math.abs(2 * RNG.nextDouble() * gwoAlpha[j] - wolf[j]);
-				double d_beta = gwoBeta != null ? Math.abs(2 * RNG.nextDouble() * gwoBeta[j] - wolf[j]) : d_alpha;
-				double d_delta = gwoDelta != null ? Math.abs(2 * RNG.nextDouble() * gwoDelta[j] - wolf[j]) : d_alpha;
-				
-				// Update position based on alpha, beta, delta
-				double c1 = 2 * RNG.nextDouble() - 1;
-				double c2 = 2 * RNG.nextDouble() - 1;
-				double c3 = 2 * RNG.nextDouble() - 1;
-				
-				double a1 = 2 * a * RNG.nextDouble() - a;
-				double a2 = 2 * a * RNG.nextDouble() - a;
-				double a3 = 2 * a * RNG.nextDouble() - a;
-				
-				double x1 = gwoAlpha[j] - a1 * d_alpha;
-				double x2 = (gwoBeta != null ? gwoBeta[j] : gwoAlpha[j]) - a2 * d_beta;
-				double x3 = (gwoDelta != null ? gwoDelta[j] : gwoAlpha[j]) - a3 * d_delta;
-				
-				// Average the three influences
-				double avg = (x1 + x2 + x3) / 3.0;
-				newWolf[j] = Math.max(0, Math.min(vmNum - 1, (int) Math.round(avg)));
-			}
-			
-			gwoSchedules.set(i, newWolf);
+		if (taskIdx1 != taskIdx2) {
+			int[] candidate = twoOptCurrentSchedule.clone();
+			// Swap task assignments
+			int temp = candidate[taskIdx1];
+			candidate[taskIdx1] = candidate[taskIdx2];
+			candidate[taskIdx2] = temp;
+			return candidate;
+		} else {
+			// Return current if swapping with itself
+			return twoOptCurrentSchedule.clone();
 		}
 	}
 	
 	/**
-	 * Update GWO best wolves based on fitness
+	 * Update 2-opt best solution with greedy selection
 	 */
-	public static void updateGWOPack(double[] fitnesses) {
-		if (fitnesses.length == 0) return;
-		
-		for (int i = 0; i < Math.min(fitnesses.length, gwoSchedules.size()); i++) {
-			if (fitnesses[i] < gwoAlphaFitness) {
-				// Update delta <- beta and beta <- alpha
-				if (gwoBeta != null) {
-					gwoDelta = gwoBeta.clone();
-					gwoDeltaFitness = gwoBetaFitness;
-				}
-				gwoBeta = gwoAlpha.clone();
-				gwoBetaFitness = gwoAlphaFitness;
-				// Update alpha
-				gwoAlpha = gwoSchedules.get(i).clone();
-				gwoAlphaFitness = fitnesses[i];
-			} else if (fitnesses[i] < gwoBetaFitness) {
-				if (gwoBeta != null) {
-					gwoDelta = gwoBeta.clone();
-					gwoDeltaFitness = gwoBetaFitness;
-				}
-				gwoBeta = gwoSchedules.get(i).clone();
-				gwoBetaFitness = fitnesses[i];
-			} else if (gwoDelta == null || fitnesses[i] < gwoDeltaFitness) {
-				gwoDelta = gwoSchedules.get(i).clone();
-				gwoDeltaFitness = fitnesses[i];
+	public static void update2optBest(double candidateFitness) {
+		if (candidateFitness < twoOptCurrentFitness) {
+			// Better solution found, accept it
+			twoOptCurrentFitness = candidateFitness;
+			if (candidateFitness < twoOptBestFitness) {
+				twoOptBestSchedule = twoOptCurrentSchedule.clone();
+				twoOptBestFitness = candidateFitness;
 			}
 		}
+		// 2-opt is greedy - doesn't accept worse solutions
 	}
 	
 	/**
 	 * Get the best schedule found
 	 */
 	public static int[] getBestSchedule() {
+		System.out.println("[DEBUG-getBestSchedule] currentPhase=" + currentPhase);
 		if (currentPhase == 0) {
+			System.out.println("[DEBUG-getBestSchedule] Returning debestSchedule, fitness=" + debestFitness);
 			return debestSchedule;
 		} else {
-			return gwoAlpha;
+			System.out.println("[DEBUG-getBestSchedule] Returning twoOptBestSchedule, fitness=" + twoOptBestFitness);
+			System.out.println("[DEBUG-getBestSchedule] twoOptBestSchedule is null? " + (twoOptBestSchedule == null));
+			if(twoOptBestSchedule != null) {
+				System.out.println("[DEBUG-getBestSchedule] twoOptBestSchedule length=" + twoOptBestSchedule.length);
+			}
+			return twoOptBestSchedule;
 		}
 	}
 	
@@ -309,22 +260,20 @@ public class GAGWOScheduling {
 	public static void clear() {
 		deSchedules.clear();
 		deNextSchedules.clear();
-		gwoSchedules.clear();
 		fitness.clear();
 		updatebest.clear();
 		
 		debestFitness = Double.MAX_VALUE;
-		gwoAlphaFitness = Double.MAX_VALUE;
-		gwoBetaFitness = Double.MAX_VALUE;
-		gwoDeltaFitness = Double.MAX_VALUE;
+		twoOptBestFitness = Double.MAX_VALUE;
+		twoOptCurrentFitness = Double.MAX_VALUE;
 		
 		initFlag = 0;
 		currentPhase = 0;
 		deStartIndex = 0;
-		gwoStartIndex = 0;
+		twoOptStartIndex = 0;
 		lastBestDE = Double.MAX_VALUE;
-		lastBestGWO = Double.MAX_VALUE;
+		lastBest2opt = Double.MAX_VALUE;
 		deStagnation = 0;
-		gwoStagnation = 0;
+		twoOptStagnation = 0;
 	}
 }
