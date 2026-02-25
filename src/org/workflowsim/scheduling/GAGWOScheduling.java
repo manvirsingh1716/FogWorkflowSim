@@ -1,6 +1,7 @@
 package org.workflowsim.scheduling;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
@@ -13,6 +14,7 @@ import java.util.Random;
  * @author Hybrid Algorithm Implementation
  */
 public class GAGWOScheduling {
+	private static final Random RNG = new Random();
 	
 	// ===== GA Parameters =====
 	public static int gaPopsize;                           // GA population size
@@ -52,6 +54,12 @@ public class GAGWOScheduling {
 	public static int gwoStartIndex = 0;                   // Index for GWO fitness evaluation
 	public static List<Double> fitness = new ArrayList<Double>();
 	public static List<Double> updatebest = new ArrayList<Double>();
+	private static double[] lastFitness;
+	private static double lastBestGA = Double.MAX_VALUE;
+	private static double lastBestGWO = Double.MAX_VALUE;
+	private static int gaStagnation = 0;
+	private static int gwoStagnation = 0;
+	private static int maxStagnation = 3;
 	
 	/**
 	 * Initialize the hybrid algorithm with random GA population
@@ -73,7 +81,7 @@ public class GAGWOScheduling {
 		for (int i = 0; i < gaPopsize; i++) {
 			int[] schedule = new int[taskNum];
 			for (int j = 0; j < taskNum; j++) {
-				schedule[j] = new Random().nextInt(vmNum);
+				schedule[j] = RNG.nextInt(vmNum);
 			}
 			gaSchedules.add(schedule);
 		}
@@ -81,6 +89,10 @@ public class GAGWOScheduling {
 		initFlag = 1;
 		currentPhase = 0;  // Start with GA phase
 		gaStartIndex = 0;
+		lastBestGA = Double.MAX_VALUE;
+		lastBestGWO = Double.MAX_VALUE;
+		gaStagnation = 0;
+		gwoStagnation = 0;
 	}
 	
 	/**
@@ -98,50 +110,42 @@ public class GAGWOScheduling {
 		}
 		
 		if (gaSchedules.size() > 0) {
-			// Create new generation with gaPopsize offspring
+			// Survival of the fittest: keep top elite fraction, fill rest by crossover.
+			int eliteCount = Math.max(1, gaPopsize / 10);
+			Integer[] indices = new Integer[gaSchedules.size()];
+			for (int i = 0; i < indices.length; i++) {
+				indices[i] = i;
+			}
+			if (lastFitness != null && lastFitness.length >= gaSchedules.size()) {
+				Arrays.sort(indices, (a, b) -> Double.compare(lastFitness[a], lastFitness[b]));
+			}
+			for (int i = 0; i < Math.min(eliteCount, gaSchedules.size()); i++) {
+				gaNextSchedules.add(gaSchedules.get(indices[i]).clone());
+			}
 			while (gaNextSchedules.size() < gaPopsize) {
-				// Selection: select two parents
-				ArrayList<int[]> tempParents = new ArrayList<int[]>();
-				for (int i = 0; i < 2; i++) {
-					double prob = new Random().nextDouble();
-					for (int j = 0; j < gaPopsize && j < gaSchedules.size(); j++) {
-						if (isBetween(prob, gaProbSegments.get(j))) {
-							tempParents.add(gaSchedules.get(j).clone());
-							break;
-						}
+				int p1Idx = indices[RNG.nextInt(Math.min(eliteCount, indices.length))];
+				int p2Idx = indices[RNG.nextInt(Math.min(eliteCount, indices.length))];
+				int[] p1 = gaSchedules.get(p1Idx).clone();
+				int[] p2 = gaSchedules.get(p2Idx).clone();
+				if (RNG.nextDouble() < gaCrossoverProb) {
+					int crossPosition = RNG.nextInt(taskNum + 1);
+					for (int i = crossPosition; i < taskNum; i++) {
+						int temp = p1[i];
+						p1[i] = p2[i];
+						p2[i] = temp;
 					}
 				}
-				
-				// Crossover
-				if (tempParents.size() == 2) {
-					int[] p1 = tempParents.get(0).clone();
-					int[] p2 = tempParents.get(1).clone();
-					
-					if (new Random().nextDouble() < gaCrossoverProb) {
-						int crossPosition = new Random().nextInt(taskNum + 1);
-						for (int i = crossPosition; i < taskNum; i++) {
-							int temp = p1[i];
-							p1[i] = p2[i];
-							p2[i] = temp;
-						}
-					}
-					
-					// Mutation
-					if (new Random().nextDouble() < gaMutationRate) {
-						operateGAMutation(p1);
-					}
-					if (new Random().nextDouble() < gaMutationRate) {
-						operateGAMutation(p2);
-					}
-					
-					gaNextSchedules.add(p1);
-					if (gaNextSchedules.size() < gaPopsize) {
-						gaNextSchedules.add(p2);
-					}
+				if (RNG.nextDouble() < gaMutationRate) {
+					operateGAMutation(p1);
+				}
+				if (RNG.nextDouble() < gaMutationRate) {
+					operateGAMutation(p2);
+				}
+				gaNextSchedules.add(p1);
+				if (gaNextSchedules.size() < gaPopsize) {
+					gaNextSchedules.add(p2);
 				}
 			}
-			
-			// Replace current generation with next generation
 			gaSchedules.clear();
 			gaSchedules.addAll(gaNextSchedules);
 			gaNextSchedules.clear();
@@ -152,12 +156,32 @@ public class GAGWOScheduling {
 	 * GA Mutation operator: randomly change task assignment
 	 */
 	private static void operateGAMutation(int[] schedule) {
-		int mutationIndex = new Random().nextInt(taskNum);
-		int newVmId = new Random().nextInt(vmNum);
+		int mutationIndex = RNG.nextInt(taskNum);
+		int newVmId = RNG.nextInt(vmNum);
 		while (schedule[mutationIndex] == newVmId) {
-			newVmId = new Random().nextInt(vmNum);
+			newVmId = RNG.nextInt(vmNum);
 		}
 		schedule[mutationIndex] = newVmId;
+	}
+
+	public static boolean updateGAStagnation(double bestFitness) {
+		if (bestFitness + 1e-9 < lastBestGA) {
+			lastBestGA = bestFitness;
+			gaStagnation = 0;
+			return false;
+		}
+		gaStagnation++;
+		return gaStagnation >= maxStagnation;
+	}
+
+	public static boolean updateGWOStagnation(double bestFitness) {
+		if (bestFitness + 1e-9 < lastBestGWO) {
+			lastBestGWO = bestFitness;
+			gwoStagnation = 0;
+			return false;
+		}
+		gwoStagnation++;
+		return gwoStagnation >= maxStagnation;
 	}
 	
 	/**
@@ -175,6 +199,7 @@ public class GAGWOScheduling {
 	public static void calculateGASegments(double[] fitnesses) {
 		gaProbs.clear();
 		gaProbSegments.clear();
+		lastFitness = fitnesses != null ? fitnesses.clone() : null;
 		
 		if (fitnesses.length == 0) return;
 		
@@ -208,6 +233,8 @@ public class GAGWOScheduling {
 		gwoAlpha = gabestSchedule.clone();
 		gwoBetaFitness = Double.MAX_VALUE;
 		gwoDeltaFitness = Double.MAX_VALUE;
+		lastBestGWO = Double.MAX_VALUE;
+		gwoStagnation = 0;
 		
 		gwoSchedules.clear();
 		
@@ -216,10 +243,10 @@ public class GAGWOScheduling {
 			int[] wolf = gabestSchedule.clone();
 			// Apply small random perturbations
 			if (i > 0) {  // Don't perturb the alpha wolf
-				int perturbations = new Random().nextInt(Math.max(1, taskNum / 10));
+				int perturbations = RNG.nextInt(Math.max(1, taskNum / 10));
 				for (int p = 0; p < perturbations; p++) {
-					int taskIdx = new Random().nextInt(taskNum);
-					wolf[taskIdx] = new Random().nextInt(vmNum);
+					int taskIdx = RNG.nextInt(taskNum);
+					wolf[taskIdx] = RNG.nextInt(vmNum);
 				}
 			}
 			gwoSchedules.add(wolf);
@@ -245,18 +272,18 @@ public class GAGWOScheduling {
 			
 			for (int j = 0; j < taskNum; j++) {
 				// Calculate distances
-				double d_alpha = Math.abs(2 * new Random().nextDouble() * gwoAlpha[j] - wolf[j]);
-				double d_beta = gwoBeta != null ? Math.abs(2 * new Random().nextDouble() * gwoBeta[j] - wolf[j]) : d_alpha;
-				double d_delta = gwoDelta != null ? Math.abs(2 * new Random().nextDouble() * gwoDelta[j] - wolf[j]) : d_alpha;
+				double d_alpha = Math.abs(2 * RNG.nextDouble() * gwoAlpha[j] - wolf[j]);
+				double d_beta = gwoBeta != null ? Math.abs(2 * RNG.nextDouble() * gwoBeta[j] - wolf[j]) : d_alpha;
+				double d_delta = gwoDelta != null ? Math.abs(2 * RNG.nextDouble() * gwoDelta[j] - wolf[j]) : d_alpha;
 				
 				// Update position based on alpha, beta, delta
-				double c1 = 2 * new Random().nextDouble() - 1;
-				double c2 = 2 * new Random().nextDouble() - 1;
-				double c3 = 2 * new Random().nextDouble() - 1;
+				double c1 = 2 * RNG.nextDouble() - 1;
+				double c2 = 2 * RNG.nextDouble() - 1;
+				double c3 = 2 * RNG.nextDouble() - 1;
 				
-				double a1 = 2 * a * new Random().nextDouble() - a;
-				double a2 = 2 * a * new Random().nextDouble() - a;
-				double a3 = 2 * a * new Random().nextDouble() - a;
+				double a1 = 2 * a * RNG.nextDouble() - a;
+				double a2 = 2 * a * RNG.nextDouble() - a;
+				double a3 = 2 * a * RNG.nextDouble() - a;
 				
 				double x1 = gwoAlpha[j] - a1 * d_alpha;
 				double x2 = (gwoBeta != null ? gwoBeta[j] : gwoAlpha[j]) - a2 * d_beta;
@@ -335,5 +362,9 @@ public class GAGWOScheduling {
 		currentPhase = 0;
 		gaStartIndex = 0;
 		gwoStartIndex = 0;
+		lastBestGA = Double.MAX_VALUE;
+		lastBestGWO = Double.MAX_VALUE;
+		gaStagnation = 0;
+		gwoStagnation = 0;
 	}
 }

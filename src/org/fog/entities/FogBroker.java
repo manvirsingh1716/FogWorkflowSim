@@ -149,13 +149,15 @@ public class FogBroker extends PowerDatacenterBroker{
 					
 					break;
 				case GAGWO:
-					if(WorkflowEngine.gagwoPhase==0) {
-						// GA Phase
-						processCloudletUpdateForGAGWOGA(ev);
-					} else if(WorkflowEngine.gagwoPhase==1) {
-						// GWO Phase
-						processCloudletUpdateForGAGWOGWO(ev);
-					}
+                    if(WorkflowEngine.gagwoFindBestSchedule==1) {
+                        processCloudletUpdateForGAGWOBest(ev);
+                    } else if(WorkflowEngine.gagwoPhase==0) {
+                        // GA Phase
+                        processCloudletUpdateForGAGWOGA(ev);
+                    } else if(WorkflowEngine.gagwoPhase==1) {
+                        // GWO Phase
+                        processCloudletUpdateForGAGWOGWO(ev);
+                    }
 					break;
 				case MINMIN:
 				case MAXMIN:
@@ -970,4 +972,54 @@ public class FogBroker extends PowerDatacenterBroker{
             schedule(getId(), 0.1, WorkflowSimTags.CLOUDLET_UPDATE);
         }
 	}
+
+    /**
+     * Process cloudlet submit for GAGWO best schedule
+     */
+    protected void processCloudletUpdateForGAGWOBest(SimEvent ev) {
+        List<Cloudlet> cloudletList = getCloudletList();
+        if (getVmsToDatacentersMap().isEmpty() || getVmsCreatedList().isEmpty()) {
+            schedule(getId(), 0.1, WorkflowSimTags.CLOUDLET_UPDATE);
+            return;
+        }
+        List<CondorVM> createdVms = getVmsCreatedList();
+        int vmCount = Math.max(1, createdVms.size());
+        int[] bestSchedule = GAGWOScheduling.getBestSchedule();
+        List<Cloudlet> scheduledList = new ArrayList<Cloudlet>();
+        for (int i = 0; i < cloudletList.size(); i++) {
+            int cloudletId = cloudletList.get(i).getCloudletId();
+            int vmIndex = (bestSchedule != null && cloudletId < bestSchedule.length)
+                    ? bestSchedule[cloudletId]
+                    : (cloudletId % vmCount);
+            int vmId = createdVms.get(Math.floorMod(vmIndex, vmCount)).getId();
+            int scheduledVmId = ChooseVm(cloudletList.get(i), vmId);
+            cloudletList.get(i).setVmId(scheduledVmId);
+            scheduledList.add(cloudletList.get(i));
+        }
+        List<Cloudlet> toSubmit = new ArrayList<Cloudlet>();
+        for (Cloudlet cloudlet : scheduledList) {
+            int vmId = cloudlet.getVmId();
+            double delay = 0.0;
+            if (Parameters.getOverheadParams().getQueueDelay() != null) {
+                delay = Parameters.getOverheadParams().getQueueDelay(cloudlet);
+            }
+            Integer datacenterId = getVmsToDatacentersMap().get(vmId);
+            if (datacenterId == null && !getVmsToDatacentersMap().isEmpty()) {
+                Map.Entry<Integer, Integer> entry = getVmsToDatacentersMap().entrySet().iterator().next();
+                vmId = entry.getKey();
+                cloudlet.setVmId(vmId);
+                datacenterId = entry.getValue();
+            }
+            if (datacenterId != null) {
+                schedule(datacenterId, delay, CloudSimTags.CLOUDLET_SUBMIT, cloudlet);
+                toSubmit.add(cloudlet);
+            }
+        }
+        getCloudletList().removeAll(toSubmit);
+        getCloudletSubmittedList().addAll(toSubmit);
+        cloudletsSubmitted += toSubmit.size();
+        if (toSubmit.isEmpty() && !cloudletList.isEmpty()) {
+            schedule(getId(), 0.1, WorkflowSimTags.CLOUDLET_UPDATE);
+        }
+    }
 }

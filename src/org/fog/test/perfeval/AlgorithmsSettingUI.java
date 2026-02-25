@@ -873,7 +873,8 @@ public class AlgorithmsSettingUI extends JFrame {
 			
 			// Initialize fitness arrays
 			wfEngine.fitnessForGAGWO = new double[Math.max(GAGWOScheduling.gaPopsize, GAGWOScheduling.gwoPopsize)];
-			GAGWOScheduling.init(0, 0);  // Will be properly initialized when algorithm starts
+			// Note: GAGWOScheduling.init() will be called by FogBroker when algorithm starts
+			// Do NOT initialize with 0,0 here as it will create invalid schedules
 		}catch (Exception e) {
 			return -1;
 		}

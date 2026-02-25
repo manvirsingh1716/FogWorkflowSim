@@ -71,6 +71,7 @@ public class WorkflowEngine extends SimEntity {
     public static double fitnessForGA[];
     public static double fitnessForGATempChildren[]=new double[4];
     public static int findBestSchedule=0;
+    public static int gagwoFindBestSchedule=0;
     
     // GAGWO Algorithm Variables
     public static int gagwoPhase=0;                     // 0: GA phase, 1: GWO refinement phase
@@ -721,6 +722,12 @@ public class WorkflowEngine extends SimEntity {
         jobsSubmitted--;
         
         if(getJobsList().isEmpty() && jobsSubmitted == 0) {
+			if(gagwoFindBestSchedule == 1) {
+				updatebest.addAll(gagwoUpdateBest);
+				getController().updateExecutionTime();
+				sendNow(getSchedulerId(0), CloudSimTags.END_OF_SIMULATION, null);
+				return;
+			}
         	
         	// ===== GA PHASE =====
         	if(gagwoPhase == 0) {
@@ -744,6 +751,7 @@ public class WorkflowEngine extends SimEntity {
         				GAGWOScheduling.gabestFitness = bestFitness;
         				gagwoUpdateBest.add(bestFitness);
         				System.out.println("GA Initial Population Best Fitness: " + bestFitness);
+                        GAGWOScheduling.updateGAStagnation(GAGWOScheduling.gabestFitness);
         				
         				// Prepare for GA evolution
         				double[] fitnesses = new double[GAGWOScheduling.gaPopsize];
@@ -781,8 +789,9 @@ public class WorkflowEngine extends SimEntity {
         				}
         				gagwoUpdateBest.add(GAGWOScheduling.gabestFitness);
         				System.out.println("GA Generation " + iterateNum + " Best Fitness: " + GAGWOScheduling.gabestFitness);
-        				
-        				if(iterateNum < GAGWOScheduling.gaGenerations - 1) {
+                        boolean gaStopEarly = GAGWOScheduling.updateGAStagnation(GAGWOScheduling.gabestFitness);
+					
+                        if(iterateNum < GAGWOScheduling.gaGenerations - 1 && !gaStopEarly) {
         					// Prepare next generation
         					double[] fitnesses = new double[GAGWOScheduling.gaPopsize];
         					System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gaPopsize);
@@ -791,16 +800,18 @@ public class WorkflowEngine extends SimEntity {
         					iterateNum++;
         					init();
         				} else {
-        					// GA finished, switch to GWO phase
-        					System.out.println("GA Phase Complete. Best Fitness: " + GAGWOScheduling.gabestFitness);
-        					System.out.println("Switching to GWO Refinement Phase...");
-        					GAGWOScheduling.initGWOPhase(GAGWOScheduling.gabestFitness);
-        					gagwoPhase = 1;
-        					iterateNum = 0;
-        					gagwoGAIndex = 0;
-        					gagwoGWOIndex = 0;
-        					FogBroker.count = 0;
-        					init();
+                            // GA finished or stagnated, switch to GWO phase
+                            System.out.println("GA Phase Complete. Best Fitness: " + GAGWOScheduling.gabestFitness);
+                            if (gaStopEarly) {
+                                System.out.println("GA Early Stop: no improvement, switching to GWO");
+                            }
+                            GAGWOScheduling.initGWOPhase(GAGWOScheduling.gabestFitness);
+                            gagwoPhase = 1;
+                            iterateNum = 0;
+                            gagwoGAIndex = 0;
+                            gagwoGWOIndex = 0;
+                            FogBroker.count = 0;
+                            init();
         				}
         			} else {
         				init();
@@ -823,22 +834,22 @@ public class WorkflowEngine extends SimEntity {
         				GAGWOScheduling.updateGWOPack(fitnesses);
         				gagwoUpdateBest.add(GAGWOScheduling.gwoAlphaFitness);
         				System.out.println("GWO Iteration " + (iterateNum+1) + " Best Fitness: " + GAGWOScheduling.gwoAlphaFitness);
-        				
-        				if(iterateNum < GAGWOScheduling.gwoIterations - 1) {
+                        boolean gwoStopEarly = GAGWOScheduling.updateGWOStagnation(GAGWOScheduling.gwoAlphaFitness);
+					
+                        if(iterateNum < GAGWOScheduling.gwoIterations - 1 && !gwoStopEarly) {
         					iterateNum++;
         					GAGWOScheduling.executeGWOPhase(iterateNum, GAGWOScheduling.gwoIterations);
         					gagwoGWOIndex = 0;
         					init();
         				} else {
-        					// GWO finished
+                            // GWO finished or stagnated
         					System.out.println("GWO Phase Complete. Final Best Fitness: " + GAGWOScheduling.gwoAlphaFitness);
-        					endTime = System.currentTimeMillis();
-        					algorithmTime = endTime - getScheduler(0).startTime;
-        					
-        					updatebest.addAll(gagwoUpdateBest);
-        					getController().updateExecutionTime();
-        					sendNow(getSchedulerId(0), CloudSimTags.END_OF_SIMULATION, null);
-        					return;
+                            endTime = System.currentTimeMillis();
+                            algorithmTime = endTime - getScheduler(0).startTime;
+                            gagwoFindBestSchedule = 1;
+                            init();
+                            sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
+                            return;
         				}
         			}
         			init();
@@ -1195,6 +1206,7 @@ public class WorkflowEngine extends SimEntity {
         gaFlag=0;
         gaFlag2=0;
         findBestSchedule=0;
+        gagwoFindBestSchedule=0;
         
         // Reset GAGWO algorithm flags
         gagwoPhase=0;
