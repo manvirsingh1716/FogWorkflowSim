@@ -74,8 +74,8 @@ public class WorkflowEngine extends SimEntity {
     public static int gagwoFindBestSchedule=0;
     
     // GAGWO Algorithm Variables
-    public static int gagwoPhase=0;                     // 0: GA phase, 1: GWO refinement phase
-    public static int gagwoGAIndex=0;                   // Index for GA fitness evaluation
+    public static int gagwoPhase=0;                     // 0: DE phase, 1: GWO refinement phase
+    public static int gagwoDEIndex=0;                   // Index for DE fitness evaluation
     public static int gagwoGWOIndex=0;                  // Index for GWO fitness evaluation
     public static double fitnessForGAGWO[];             // Fitness array for GAGWO
     public static List<Double> gagwoUpdateBest = new ArrayList<Double>();  // Best fitness per iteration
@@ -729,16 +729,16 @@ public class WorkflowEngine extends SimEntity {
 				return;
 			}
         	
-        	// ===== GA PHASE =====
+        	// ===== DE PHASE =====
         	if(gagwoPhase == 0) {
-        		if(gagwoGAIndex < GAGWOScheduling.gaPopsize) {
-        			// Evaluating initial GA population
+        		if(gagwoDEIndex < GAGWOScheduling.dePopsize) {
+        			// Evaluating initial DE population
         			FogBroker.count++;
-        			fitnessForGAGWO[gagwoGAIndex] = caculatefitness();
-        			gagwoGAIndex++;
+        			fitnessForGAGWO[gagwoDEIndex] = caculatefitness();
+        			gagwoDEIndex++;
         			
-        			if(gagwoGAIndex == GAGWOScheduling.gaPopsize) {
-        				// Find best from initial population and start GA evolution
+        			if(gagwoDEIndex == GAGWOScheduling.dePopsize) {
+        				// Find best from initial population and start DE evolution
         				double bestFitness = Double.MAX_VALUE;
         				int bestIdx = 0;
         				for(int i = 0; i < fitnessForGAGWO.length; i++) {
@@ -747,17 +747,14 @@ public class WorkflowEngine extends SimEntity {
         						bestIdx = i;
         					}
         				}
-        				GAGWOScheduling.gabestSchedule = GAGWOScheduling.gaSchedules.get(bestIdx).clone();
-        				GAGWOScheduling.gabestFitness = bestFitness;
+        				GAGWOScheduling.debestSchedule = GAGWOScheduling.deSchedules.get(bestIdx).clone();
+        				GAGWOScheduling.debestFitness = bestFitness;
         				gagwoUpdateBest.add(bestFitness);
-        				System.out.println("GA Initial Population Best Fitness: " + bestFitness);
-                        GAGWOScheduling.updateGAStagnation(GAGWOScheduling.gabestFitness);
+        				System.out.println("DE Initial Population Best Fitness: " + bestFitness);
+                        GAGWOScheduling.updateDEStagnation(GAGWOScheduling.debestFitness);
         				
-        				// Prepare for GA evolution
-        				double[] fitnesses = new double[GAGWOScheduling.gaPopsize];
-        				System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gaPopsize);
-        				GAGWOScheduling.calculateGASegments(fitnesses);
-        				GAGWOScheduling.executeGAPhase();
+        				// Prepare for DE evolution
+        				GAGWOScheduling.executeDEPhase();
         				iterateNum = 1;
         				init();
         			} else {
@@ -765,50 +762,47 @@ public class WorkflowEngine extends SimEntity {
         			}
         			sendNow(this.getId(), CloudSimTags.CLOUDLET_SUBMIT, null);
         		}
-        		else if(iterateNum < GAGWOScheduling.gaGenerations) {
-        			// GA Evolution Phase
+        		else if(iterateNum < GAGWOScheduling.deGenerations) {
+        			// DE Evolution Phase
         			FogBroker.count++;
-        			fitnessForGAGWO[gagwoGAIndex % GAGWOScheduling.gaPopsize] = caculatefitness();
-        			gagwoGAIndex++;
+        			fitnessForGAGWO[gagwoDEIndex % GAGWOScheduling.dePopsize] = caculatefitness();
+        			gagwoDEIndex++;
         			
         			// After evaluating one generation
-        			if(gagwoGAIndex % GAGWOScheduling.gaPopsize == 0) {
+        			if(gagwoDEIndex % GAGWOScheduling.dePopsize == 0) {
         				// Find best in this generation
         				double bestFitness = Double.MAX_VALUE;
         				int bestIdx = 0;
-        				for(int i = 0; i < GAGWOScheduling.gaPopsize; i++) {
+        				for(int i = 0; i < GAGWOScheduling.dePopsize; i++) {
         					if(fitnessForGAGWO[i] < bestFitness) {
         						bestFitness = fitnessForGAGWO[i];
         						bestIdx = i;
         					}
         				}
         				
-        				if(bestFitness < GAGWOScheduling.gabestFitness) {
-        					GAGWOScheduling.gabestSchedule = GAGWOScheduling.gaSchedules.get(bestIdx).clone();
-        					GAGWOScheduling.gabestFitness = bestFitness;
+        				if(bestFitness < GAGWOScheduling.debestFitness) {
+        					GAGWOScheduling.debestSchedule = GAGWOScheduling.deSchedules.get(bestIdx).clone();
+        					GAGWOScheduling.debestFitness = bestFitness;
         				}
-        				gagwoUpdateBest.add(GAGWOScheduling.gabestFitness);
-        				System.out.println("GA Generation " + iterateNum + " Best Fitness: " + GAGWOScheduling.gabestFitness);
-                        boolean gaStopEarly = GAGWOScheduling.updateGAStagnation(GAGWOScheduling.gabestFitness);
+        				gagwoUpdateBest.add(GAGWOScheduling.debestFitness);
+        				System.out.println("DE Generation " + iterateNum + " Best Fitness: " + GAGWOScheduling.debestFitness);
+                        boolean deStopEarly = GAGWOScheduling.updateDEStagnation(GAGWOScheduling.debestFitness);
 					
-                        if(iterateNum < GAGWOScheduling.gaGenerations - 1 && !gaStopEarly) {
+                        if(iterateNum < GAGWOScheduling.deGenerations - 1 && !deStopEarly) {
         					// Prepare next generation
-        					double[] fitnesses = new double[GAGWOScheduling.gaPopsize];
-        					System.arraycopy(fitnessForGAGWO, 0, fitnesses, 0, GAGWOScheduling.gaPopsize);
-        					GAGWOScheduling.calculateGASegments(fitnesses);
-        					GAGWOScheduling.executeGAPhase();
+        					GAGWOScheduling.executeDEPhase();
         					iterateNum++;
         					init();
         				} else {
-                            // GA finished or stagnated, switch to GWO phase
-                            System.out.println("GA Phase Complete. Best Fitness: " + GAGWOScheduling.gabestFitness);
-                            if (gaStopEarly) {
-                                System.out.println("GA Early Stop: no improvement, switching to GWO");
+                            // DE finished or stagnated, switch to GWO phase
+                            System.out.println("DE Phase Complete. Best Fitness: " + GAGWOScheduling.debestFitness);
+                            if (deStopEarly) {
+                                System.out.println("DE Early Stop: no improvement, switching to GWO");
                             }
-                            GAGWOScheduling.initGWOPhase(GAGWOScheduling.gabestFitness);
+                            GAGWOScheduling.initGWOPhase(GAGWOScheduling.debestFitness);
                             gagwoPhase = 1;
                             iterateNum = 0;
-                            gagwoGAIndex = 0;
+                            gagwoDEIndex = 0;
                             gagwoGWOIndex = 0;
                             FogBroker.count = 0;
                             init();
@@ -1210,7 +1204,7 @@ public class WorkflowEngine extends SimEntity {
         
         // Reset GAGWO algorithm flags
         gagwoPhase=0;
-        gagwoGAIndex=0;
+        gagwoDEIndex=0;
         gagwoGWOIndex=0;
         
         GASchedulingAlgorithm.clear();

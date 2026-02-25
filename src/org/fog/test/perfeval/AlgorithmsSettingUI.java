@@ -90,10 +90,10 @@ public class AlgorithmsSettingUI extends JFrame {
 	private static JTextField mutate = new JTextField();
 	
 	// GAGWO Algorithm UI Components
-	private static JTextField gagwoGAPopsize = new JTextField();
-	private static JTextField gagwoGAGenerations = new JTextField();
-	private static JTextField gagwoCrossoverProb = new JTextField();
-	private static JTextField gagwoMutationRate = new JTextField();
+	private static JTextField gagwoDEPopsize = new JTextField();
+	private static JTextField gagwoDEGenerations = new JTextField();
+	private static JTextField gagwoDEF = new JTextField();
+	private static JTextField gagwoDECr = new JTextField();
 	private static JTextField gagwoGWOPopsize = new JTextField();
 	private static JTextField gagwoGWOIterations = new JTextField();
 	private static JTextField gagwoSimNum = new JTextField();
@@ -587,37 +587,37 @@ public class AlgorithmsSettingUI extends JFrame {
 		lblGagwo.setBounds(10, 10, 289, 20);
 		
 		// GA Phase Parameters
-		JLabel gagwoLbl1 = new JLabel("GA Population Size:");
+		JLabel gagwoLbl1 = new JLabel("DE Population Size:");
 		gagwoLbl1.setFont(new Font("Consolas", Font.PLAIN, 11));
 		gagwoLbl1.setBounds(10, 40, 140, 15);
 		gagwoSettingPanel.add(gagwoLbl1);
-		gagwoGAPopsize.setColumns(8);
-		gagwoGAPopsize.setBounds(160, 37, 60, 20);
-		gagwoSettingPanel.add(gagwoGAPopsize);
+		gagwoDEPopsize.setColumns(8);
+		gagwoDEPopsize.setBounds(160, 37, 60, 20);
+		gagwoSettingPanel.add(gagwoDEPopsize);
 		
-		JLabel gagwoLbl2 = new JLabel("GA Generations:");
+		JLabel gagwoLbl2 = new JLabel("DE Generations:");
 		gagwoLbl2.setFont(new Font("Consolas", Font.PLAIN, 11));
 		gagwoLbl2.setBounds(10, 65, 140, 15);
 		gagwoSettingPanel.add(gagwoLbl2);
-		gagwoGAGenerations.setColumns(8);
-		gagwoGAGenerations.setBounds(160, 62, 60, 20);
-		gagwoSettingPanel.add(gagwoGAGenerations);
+		gagwoDEGenerations.setColumns(8);
+		gagwoDEGenerations.setBounds(160, 62, 60, 20);
+		gagwoSettingPanel.add(gagwoDEGenerations);
 		
-		JLabel gagwoLbl3 = new JLabel("GA Crossover Prob:");
+		JLabel gagwoLbl3 = new JLabel("DE Factor F:");
 		gagwoLbl3.setFont(new Font("Consolas", Font.PLAIN, 11));
 		gagwoLbl3.setBounds(10, 90, 140, 15);
 		gagwoSettingPanel.add(gagwoLbl3);
-		gagwoCrossoverProb.setColumns(8);
-		gagwoCrossoverProb.setBounds(160, 87, 60, 20);
-		gagwoSettingPanel.add(gagwoCrossoverProb);
+		gagwoDEF.setColumns(8);
+		gagwoDEF.setBounds(160, 87, 60, 20);
+		gagwoSettingPanel.add(gagwoDEF);
 		
-		JLabel gagwoLbl4 = new JLabel("GA Mutation Rate:");
+		JLabel gagwoLbl4 = new JLabel("DE Crossover Rate:");
 		gagwoLbl4.setFont(new Font("Consolas", Font.PLAIN, 11));
 		gagwoLbl4.setBounds(10, 115, 140, 15);
 		gagwoSettingPanel.add(gagwoLbl4);
-		gagwoMutationRate.setColumns(8);
-		gagwoMutationRate.setBounds(160, 112, 60, 20);
-		gagwoSettingPanel.add(gagwoMutationRate);
+		gagwoDECr.setColumns(8);
+		gagwoDECr.setBounds(160, 112, 60, 20);
+		gagwoSettingPanel.add(gagwoDECr);
 		
 		// GWO Phase Parameters
 		JLabel gagwoLbl5 = new JLabel("GWO Pack Size:");
@@ -649,17 +649,17 @@ public class AlgorithmsSettingUI extends JFrame {
 			public void actionPerformed(ActionEvent e) {
 				Element root = new Element("GAGWO");
 				Document dom = new Document(root);
-				Element e1 = new Element("GA_Population_Size");
-				e1.setText(gagwoGAPopsize.getText());
+				Element e1 = new Element("DE_Population_Size");
+				e1.setText(gagwoDEPopsize.getText());
 				root.addContent(e1);
-				Element e2 = new Element("GA_Generations");
-				e2.setText(gagwoGAGenerations.getText());
+				Element e2 = new Element("DE_Generations");
+				e2.setText(gagwoDEGenerations.getText());
 				root.addContent(e2);
-				Element e3 = new Element("GA_Crossover_Prob");
-				e3.setText(gagwoCrossoverProb.getText());
+				Element e3 = new Element("DE_Factor_F");
+				e3.setText(gagwoDEF.getText());
 				root.addContent(e3);
-				Element e4 = new Element("GA_Mutation_Rate");
-				e4.setText(gagwoMutationRate.getText());
+				Element e4 = new Element("DE_Crossover_Rate");
+				e4.setText(gagwoDECr.getText());
 				root.addContent(e4);
 				Element e5 = new Element("GWO_Pack_Size");
 				e5.setText(gagwoGWOPopsize.getText());
@@ -729,24 +729,24 @@ public class AlgorithmsSettingUI extends JFrame {
 				} catch (IOException e1) {
 					e1.printStackTrace();
 				}
-	            Element root = dom.getRootElement();
-	            List<Element> list = root.getChildren();
-	            for (Element node : list) {
-	            	if("GA_Population_Size".equals(node.getName()))
-	            		gagwoGAPopsize.setText(node.getText());
-	            	else if("GA_Generations".equals(node.getName()))
-	            		gagwoGAGenerations.setText(node.getText());
-	            	else if("GA_Crossover_Prob".equals(node.getName()))
-	            		gagwoCrossoverProb.setText(node.getText());
-	            	else if("GA_Mutation_Rate".equals(node.getName()))
-	            		gagwoMutationRate.setText(node.getText());
-	            	else if("GWO_Pack_Size".equals(node.getName()))
-	            		gagwoGWOPopsize.setText(node.getText());
-	            	else if("GWO_Iterations".equals(node.getName()))
-	            		gagwoGWOIterations.setText(node.getText());
-	            	else if("Repeated_experiment".equals(node.getName()))
-	            		gagwoSimNum.setText(node.getText());
-	            }
+				Element root = dom.getRootElement();
+				List<Element> list = root.getChildren();
+				for (Element node : list) {
+					if("DE_Population_Size".equals(node.getName()))
+						gagwoDEPopsize.setText(node.getText());
+					else if("DE_Generations".equals(node.getName()))
+						gagwoDEGenerations.setText(node.getText());
+					else if("DE_Factor_F".equals(node.getName()))
+						gagwoDEF.setText(node.getText());
+					else if("DE_Crossover_Rate".equals(node.getName()))
+						gagwoDECr.setText(node.getText());
+					else if("GWO_Pack_Size".equals(node.getName()))
+						gagwoGWOPopsize.setText(node.getText());
+					else if("GWO_Iterations".equals(node.getName()))
+						gagwoGWOIterations.setText(node.getText());
+					else if("Repeated_experiment".equals(node.getName()))
+						gagwoSimNum.setText(node.getText());
+				}
 			}
 		});
 		gagwoin.setBounds(80, 330, 80, 23);
@@ -861,10 +861,10 @@ public class AlgorithmsSettingUI extends JFrame {
 	public int getgagwosetting(WorkflowEngine wfEngine){
 		int repeat = 0;
 		try{
-			GAGWOScheduling.gaPopsize = Integer.valueOf(gagwoGAPopsize.getText());
-			GAGWOScheduling.gaGenerations = Integer.valueOf(gagwoGAGenerations.getText());
-			GAGWOScheduling.gaCrossoverProb = Double.valueOf(gagwoCrossoverProb.getText());
-			GAGWOScheduling.gaMutationRate = Double.valueOf(gagwoMutationRate.getText());
+			GAGWOScheduling.dePopsize = Integer.valueOf(gagwoDEPopsize.getText());
+			GAGWOScheduling.deGenerations = Integer.valueOf(gagwoDEGenerations.getText());
+			GAGWOScheduling.deF = Double.valueOf(gagwoDEF.getText());
+			GAGWOScheduling.deCr = Double.valueOf(gagwoDECr.getText());
 			GAGWOScheduling.gwoPopsize = Integer.valueOf(gagwoGWOPopsize.getText());
 			GAGWOScheduling.gwoIterations = Integer.valueOf(gagwoGWOIterations.getText());
 			
@@ -872,7 +872,7 @@ public class AlgorithmsSettingUI extends JFrame {
 				repeat = Integer.valueOf(gagwoSimNum.getText());
 			
 			// Initialize fitness arrays
-			wfEngine.fitnessForGAGWO = new double[Math.max(GAGWOScheduling.gaPopsize, GAGWOScheduling.gwoPopsize)];
+			wfEngine.fitnessForGAGWO = new double[Math.max(GAGWOScheduling.dePopsize, GAGWOScheduling.gwoPopsize)];
 			// Note: GAGWOScheduling.init() will be called by FogBroker when algorithm starts
 			// Do NOT initialize with 0,0 here as it will create invalid schedules
 		}catch (Exception e) {

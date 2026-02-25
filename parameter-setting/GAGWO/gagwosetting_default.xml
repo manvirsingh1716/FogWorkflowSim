@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <GAGWO>
-    <!-- GA Phase Parameters -->
-    <GA_Population_Size>20</GA_Population_Size>
-    <GA_Generations>10</GA_Generations>
-    <GA_Crossover_Prob>0.8</GA_Crossover_Prob>
-    <GA_Mutation_Rate>0.1</GA_Mutation_Rate>
+    <!-- DE Phase Parameters -->
+    <DE_Population_Size>20</DE_Population_Size>
+    <DE_Generations>10</DE_Generations>
+    <DE_Factor_F>0.8</DE_Factor_F>
+    <DE_Crossover_Rate>0.9</DE_Crossover_Rate>
     
     <!-- GWO (Grey Wolf Optimizer) Refinement Phase Parameters -->
     <GWO_Pack_Size>15</GWO_Pack_Size>

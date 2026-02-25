@@ -840,13 +840,13 @@ public class FogBroker extends PowerDatacenterBroker{
         int vmCount = getVmsCreatedList().size();
         if (GAGWOScheduling.initFlag == 0 || GAGWOScheduling.taskNum != jobCount || GAGWOScheduling.vmNum != vmCount) {
             startTime = System.currentTimeMillis();
-            System.out.println("[GAGWO-GA] Initializing GAGWO with jobCount=" + jobCount + ", vmCount=" + vmCount);
+            System.out.println("[GAGWO-DE] Initializing GAGWO with jobCount=" + jobCount + ", vmCount=" + vmCount);
             GAGWOScheduling.init(jobCount, vmCount);
-            System.out.println("[GAGWO-GA] GAGWOScheduling initialized, gaSchedules.size=" + GAGWOScheduling.gaSchedules.size() + ", gaPopsize=" + GAGWOScheduling.gaPopsize);
+            System.out.println("[GAGWO-DE] GAGWOScheduling initialized, deSchedules.size=" + GAGWOScheduling.deSchedules.size() + ", dePopsize=" + GAGWOScheduling.dePopsize);
         }
-		List<Cloudlet> scheduledList = new ArrayList<Cloudlet>();
-		List<int[]> schedules = GAGWOScheduling.gaSchedules;
-		System.out.println("[GAGWO-GA] Available schedules: " + schedules.size() + ", count: " + count);
+	    List<Cloudlet> scheduledList = new ArrayList<Cloudlet>();
+	    List<int[]> schedules = GAGWOScheduling.deSchedules;
+	    System.out.println("[GAGWO-DE] Available schedules: " + schedules.size() + ", count: " + count);
         List<CondorVM> createdVms = getVmsCreatedList();
 		
         if (schedules == null || schedules.isEmpty()) {
